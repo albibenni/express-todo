@@ -4,7 +4,7 @@ An on-demand Todoist quick-add dialog for Linux/Hyprland and macOS/AeroSpace, wr
 
 ![Express Todo sample dialog](docs/dialog.png)
 
-Select text, press the shortcut, adjust the task, and press Enter. Press the shortcut again or Escape to close. The application exits when dismissed; it does not install a daemon, background hotkey service, or web server. The first launch requires connecting your Todoist account.
+Select text, press the shortcut, adjust the task, and press Enter. Press the shortcut again, press Escape, or click outside to close. The application exits when dismissed; it does not install a daemon or background hotkey service. In-flight credential/task operations finish safely before exit. The first launch requires connecting your Todoist account.
 
 Features:
 
@@ -27,7 +27,7 @@ On Arch/Omarchy, the build needs a compiler, `pkgconf`, D-Bus development files,
 ```bash
 sudo apt-get install build-essential pkg-config libdbus-1-dev \
   libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libwayland-dev \
-  libx11-dev libxcb1-dev fonts-dejavu-core wl-clipboard
+  libx11-dev libxcb1-dev fonts-dejavu-core wl-clipboard lua5.4
 ```
 
 On macOS, install the Xcode Command Line Tools (`xcode-select --install`) and Rust. The native Keychain and Accessibility frameworks are used directly; Homebrew Python, Node, Qt, and Quickshell are not required.
@@ -50,7 +50,10 @@ Check existing bindings before adding **Super+Alt+T**. The Omarchy Lua example i
 o.bind("SUPER + ALT + T", "Todoist quick add (toggle)",
     (os.getenv("HOME") or "") .. "/.local/bin/express-todo")
 o.window("io.albibenni.ExpressTodo", { float = true, center = true })
+dofile((os.getenv("HOME") or "") .. "/.config/express-todo/hyprland-dismiss.lua")
 ```
+
+The installer copies the dismissal helper to that config path. Its non-consuming mouse bindings dismiss an existing dialog only after an outside click; normal clicks still reach other apps. This avoids closing on mere pointer movement with Hyprland's focus-follows-mouse setting. No helper process starts when the dialog is absent. Other desktops, including macOS, use native window deactivation for dismissal. Browser OAuth temporarily suspends auto-dismissal so the consent flow can finish.
 
 Validate with `hyprctl reload` and `hyprctl configerrors`. For traditional Hyprland configurations, use `bind = SUPER ALT, T, exec, ~/.local/bin/express-todo` and the window-rule syntax supported by your installed Hyprland version.
 
@@ -101,7 +104,7 @@ cargo run --locked -- --smoke-test  # briefly render sample UI, then exit
 cargo run --locked --example screenshot -- docs/dialog.png
 ```
 
-Tests cover task validation/serialization, PKCE callback validation, pagination, literal matching, token refresh/retry, selection deadlines, single-instance socket behavior, headless keyboard/accessibility actions, persistent field names, popover dismissal, small-window action visibility, live status semantics, and palette contrast. Test transports and keyrings are isolated fixtures; tests never authorize an account or create a live task.
+Tests cover task validation/serialization, PKCE callback validation, pagination, literal matching, token refresh/retry, selection deadlines, single-instance/dismissal socket behavior, focus-loss/OAuth policy, header alignment, headless keyboard/accessibility actions, persistent field names, popover dismissal, small-window action visibility, live status semantics, and palette contrast. Linux checks also run the Lua click-hook fixtures. Test transports and keyrings are isolated fixtures; tests never authorize an account or create a live task.
 
 Some tests bind temporary localhost/Unix sockets. Run them in an environment permitting local sockets; restricted sandboxes may reject them. UI tests use Slint's headless testing backend, and Linux CI also renders the demo under Xvfb with the actual software renderer.
 

@@ -26,6 +26,8 @@ These targets follow [WCAG text contrast](https://www.w3.org/WAI/WCAG22/Understa
 - Keep Account options separate from task submission. When disconnected, show a clear Connect action near the connection explanation.
 - Initial focus goes to the task title. Enter in that field submits only when ready; Space/Enter activate focused action buttons. Tab follows the form's reading order.
 - Escape dismisses an open popover first, preserving the task draft. Popovers expose named actions, including Done/Close.
+- The status badge and Account button share a vertical center. A regression test compares their rendered geometry.
+- Outside interaction dismisses the window and exits the process. Hyprland uses a non-consuming compositor click hook so pointer movement alone cannot dismiss; other desktops use native focus loss. OAuth's browser handoff is exempt. During an in-flight operation the window hides immediately and exits after credential/task handling finishes.
 - The form scrolls at reduced window height, keeping account/status information and submission controls outside the scrolling region. Test the minimum **640 × 500** logical size so primary actions cannot be clipped.
 - Avoid continuous animation or polling for styling. Hover and focus redraw in response to input events.
 

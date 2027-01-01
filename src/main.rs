@@ -2,11 +2,13 @@ use anyhow::{Context, Result};
 use express_todo::{
     auth::{Keyring, Secrets},
     desktop,
+    dismissal::FocusDismissal,
     domain::{Due, Label, Project, Task, TaskDraft, TaskPayload},
     instance::{self, Instance},
     service::{Command, Outcome, Service},
     ui::{LabelChoice, MainWindow, MatchRow},
 };
+use slint::winit_030::{EventResult, WinitWindowAccessor, winit::event::WindowEvent};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use std::{
     io::Read,
@@ -23,6 +25,7 @@ struct State {
     projects: Vec<Project>,
     pending: Option<(TaskPayload, String)>,
     closing: bool,
+    dismissed: bool,
 }
 
 fn main() {
@@ -36,13 +39,21 @@ fn run() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args.iter().any(|arg| arg == "--help" || arg == "-h") {
         println!(
-            "Express Todo {}\n\nUsage: express-todo [--blank] [--demo] [--smoke-test]\n\nA second invocation closes the running dialog.\n--blank       Skip selected-text capture\n--demo        Use sample data; never access Todoist or the keyring\n--smoke-test  Render a demo dialog and exit automatically\n--version     Print the application version",
+            "Express Todo {}\n\nUsage: express-todo [--blank] [--demo] [--smoke-test]\n\nA second invocation closes the running dialog.\n--blank       Skip selected-text capture\n--demo        Use sample data; never access Todoist or the keyring\n--smoke-test  Render a demo dialog and exit automatically\n--dismiss     Dismiss existing dialogs without launching one (Hyprland click hook)\n--version     Print the application version",
             env!("CARGO_PKG_VERSION")
         );
         return Ok(());
     }
     if args.iter().any(|arg| arg == "--version") {
         println!("express-todo {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+    if args == ["--dismiss"] {
+        let project = directories::ProjectDirs::from("io", "albibenni", "express-todo")
+            .context("Cannot find your application cache directory.")?;
+        for runtime in ["runtime", "demo-runtime"] {
+            instance::dismiss(&project.cache_dir().join(runtime))?;
+        }
         return Ok(());
     }
     anyhow::ensure!(
@@ -117,6 +128,55 @@ fn run() -> Result<()> {
                 ui.invoke_request_close();
             }
             slint::CloseRequestResponse::KeepWindowShown
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let state = state.clone();
+        let cancel = cancelled.clone();
+        ui.on_dismiss_on_blur(move || {
+            if let Some(ui) = weak.upgrade() {
+                if ui.get_keep_open_on_blur() {
+                    return;
+                }
+                if ui.get_busy() {
+                    {
+                        let mut state = state.lock().expect("UI state");
+                        state.closing = true;
+                        state.dismissed = true;
+                    }
+                    cancel.store(true, Ordering::Relaxed);
+                    // Finish any token rotation / submission before exiting, with
+                    // no window left on screen and no persistent background service.
+                    let _ = ui.hide();
+                } else {
+                    request_close(&ui, &state, &cancel);
+                }
+            }
+        });
+    }
+    {
+        let weak = ui.as_weak();
+        let mut focus = FocusDismissal::default();
+        ui.window().on_winit_window_event(move |_, event| {
+            if let WindowEvent::Focused(active) = event
+                && let Some(ui) = weak.upgrade()
+                && focus.update(
+                    *active,
+                    ui.get_keep_open_on_blur()
+                        || (cfg!(target_os = "linux")
+                            && std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_some()),
+                )
+            {
+                // Defer hiding until winit has released its reference to the window.
+                let weak = ui.as_weak();
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(ui) = weak.upgrade() {
+                        ui.invoke_dismiss_on_blur();
+                    }
+                });
+            }
+            EventResult::Propagate
         });
     }
     {
@@ -254,8 +314,16 @@ fn run() -> Result<()> {
         for mut stream in listener.incoming().flatten() {
             let _ = stream.set_read_timeout(Some(Duration::from_millis(200)));
             let mut command = [0];
-            if stream.read_exact(&mut command).is_ok() && command == *b"T" {
-                let _ = weak.upgrade_in_event_loop(|ui| ui.invoke_request_close());
+            if stream.read_exact(&mut command).is_ok() {
+                match command[0] {
+                    b'T' => {
+                        let _ = weak.upgrade_in_event_loop(|ui| ui.invoke_request_close());
+                    }
+                    b'D' => {
+                        let _ = weak.upgrade_in_event_loop(|ui| ui.invoke_dismiss_on_blur());
+                    }
+                    _ => (),
+                }
             }
         }
     });
@@ -274,7 +342,10 @@ fn run() -> Result<()> {
             }
         });
     }
-    ui.run()?;
+    ui.show()?;
+    // A dismissed window can briefly wait for an in-flight write/credential save.
+    // The worker completion explicitly quits; idle dismissal quits immediately.
+    slint::run_event_loop_until_quit()?;
     cancelled.store(true, Ordering::Relaxed);
     drop(primary);
     Ok(())
@@ -291,10 +362,12 @@ fn start(
         return;
     }
     cancelled.store(false, Ordering::Relaxed);
+    ui.set_keep_open_on_blur(matches!(&command, Command::Connect));
     ui.set_busy(true);
     ui.set_status(status.into());
     if sender.send(command).is_err() {
         ui.set_busy(false);
+        ui.set_keep_open_on_blur(false);
         ui.set_status("The background worker stopped. Close the dialog and reopen it.".into());
     }
 }
@@ -312,6 +385,14 @@ fn request_close(ui: &MainWindow, state: &Mutex<State>, cancel: &AtomicBool) {
 
 fn complete(ui: &MainWindow, state: &Mutex<State>, result: Result<Outcome>, demo: bool) {
     ui.set_busy(false);
+    ui.set_keep_open_on_blur(false);
+    if state.lock().expect("UI state").dismissed {
+        if let Err(error) = &result {
+            eprintln!("Express Todo: {error}");
+        }
+        let _ = slint::quit_event_loop();
+        return;
+    }
     if state.lock().expect("UI state").closing {
         if let Err(error) = &result {
             state.lock().expect("UI state").closing = false;

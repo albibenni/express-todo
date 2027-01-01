@@ -4,3 +4,6 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 cargo fmt --all -- --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo test --locked --all-targets
+if [[ $(uname -s) == Linux ]]; then
+    lua tests/hyprland-dismiss.lua
+fi

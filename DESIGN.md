@@ -13,6 +13,7 @@
 | Credentials | Native keyring adapter, no disk fallback | Rotated credentials persist before subsequent API work. Failed persistence is retried in the same process. |
 | Selected text | Platform-specific capture before focus | No regular clipboard fallback. macOS reads AXSelectedText; Linux reads PRIMARY. |
 | Toggle | File lock plus private Unix socket | Prevents multiple dialogs and recovers after a crash without PID-based process killing. |
+| Outside dismissal | Hyprland click observer and socket message; native focus loss elsewhere | Mouse-follow focus must not dismiss on hover. OAuth browser focus is exempt. No extra idle daemon or polling. |
 | Duplicate checking | Literal title substring over paginated active tasks | No query-language injection. No deletion scope or implicit duplicate prevention. |
 | Retry semantics | Reuse the same UUID for unchanged task creation | Avoids duplicate submission during a dialog after ambiguous network failures. |
 | Release | Quality gates on Linux + both Mac architectures, then tag artifacts | No production credentials in CI; release publication needs a pushed tag. |
@@ -25,7 +26,7 @@ Dependency direction: UI/controller → application service → domain/API contr
 - macOS apps vary in Accessibility support; absent permission/selection produces an empty title. Never synthesize Copy or reuse a stale clipboard. Selection is not retried after the dialog takes focus.
 - macOS cache paths are longer than Linux's, while Unix socket names are length-limited. Paths use a compact per-user application directory; a failed bind is visible rather than starting duplicate instances.
 - OAuth callbacks are local, state checked, path/method/Host checked, and time limited. Unknown requests never exchange a code. The temporary server does not log query strings.
-- A close request during token rotation or submission waits for the worker result. Persistence/ambiguous-submission errors remain visible; a second Escape closes once work has stopped.
+- Escape/Cancel during token rotation or submission waits for the worker result and leaves errors visible. Outside dismissal hides immediately, allows in-flight work to finish, logs any failure, then exits. It never leaves a resident background service.
 - Blocking HTTPS is isolated on a worker. Connection and request deadlines bound normal failures. The static dialog redraws only when events/animations require it.
 - The app is not a full Todoist sync client. It fetches projects/labels on open and active tasks on explicit check; it does not continuously poll or search completed tasks.
 - OAuth consent and actual account writes require a real user session and are intentionally excluded from automated tests.

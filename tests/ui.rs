@@ -3,6 +3,28 @@ use i_slint_backend_testing::{AccessibleRole, ElementQuery};
 use slint::ComponentHandle;
 
 #[test]
+fn connection_badge_and_account_button_share_a_vertical_center() {
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = MainWindow::new().unwrap();
+    ui.show().unwrap();
+    let badge = ElementQuery::from_root(&ui)
+        .match_accessible_label("Not connected")
+        .find_first()
+        .unwrap();
+    let account = ElementQuery::from_root(&ui)
+        .match_accessible_label("Account options")
+        .find_first()
+        .unwrap();
+    let badge_center = badge.absolute_position().y + badge.size().height / 2.0;
+    let account_center = account.absolute_position().y + account.size().height / 2.0;
+    assert!(
+        (badge_center - account_center).abs() < 0.5,
+        "badge center {badge_center}, Account center {account_center}"
+    );
+    ui.hide().unwrap();
+}
+
+#[test]
 fn fields_keep_accessible_names_when_their_placeholders_disappear() {
     i_slint_backend_testing::init_no_event_loop();
     let ui = MainWindow::new().unwrap();

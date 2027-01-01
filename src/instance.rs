@@ -26,6 +26,26 @@ impl Drop for Primary {
     }
 }
 
+/// Send an outside-click dismissal without launching a new dialog or creating files.
+pub fn dismiss(directory: &Path) -> Result<bool> {
+    match UnixStream::connect(directory.join("dialog.sock")) {
+        Ok(mut stream) => {
+            stream.set_write_timeout(Some(Duration::from_millis(200)))?;
+            stream.write_all(b"D")?;
+            Ok(true)
+        }
+        Err(error)
+            if matches!(
+                error.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused
+            ) =>
+        {
+            Ok(false)
+        }
+        Err(error) => Err(error).context("Cannot contact the existing Express Todo dialog."),
+    }
+}
+
 pub fn acquire(directory: &Path) -> Result<Instance> {
     fs::create_dir_all(directory).context("Cannot create the application runtime directory.")?;
     anyhow::ensure!(
