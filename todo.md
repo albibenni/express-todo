@@ -1,0 +1,3 @@
+- quick date adder: 1d = 1 day, ... xd = x days or xw = x weeks or xm = x months -- trigger on title addition (check todoist-plug for example)
+- '#' should give a shortcut to topic available - it should overlay about the available topic and writing more chars would remove unmatching topic (on enter press would choose the selected - default to first - arrows up and down button to select)
+- allow date click to show a calendar, to schedule it precisely
