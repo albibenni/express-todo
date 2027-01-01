@@ -1,0 +1,179 @@
+import { Button, CheckBox, ComboBox, LineEdit, ScrollView, TextEdit, VerticalBox, HorizontalBox } from "std-widgets.slint";
+
+export struct LabelChoice { name: string, selected: bool }
+export struct MatchRow { id: string, title: string, detail: string }
+
+export component MainWindow inherits Window {
+    title: "Express Todo";
+    preferred-width: 660px;
+    preferred-height: 440px;
+    min-width: 600px;
+    min-height: 420px;
+    background: #303341;
+    default-font-family: "sans-serif";
+    default-font-size: 14px;
+
+    in-out property <string> task-title;
+    in-out property <string> description;
+    in-out property <string> schedule;
+    in-out property <int> priority-index: 3;
+    in-out property <int> project-index: 0;
+    in property <[string]> projects: ["Inbox"];
+    in property <[LabelChoice]> labels;
+    in property <[MatchRow]> matches;
+    in property <int> label-count;
+    in property <bool> ready: false;
+    in property <bool> busy: false;
+    in property <string> status: "Connect Todoist to get started.";
+    out property <bool> can-submit: root.ready && !root.busy && root.task-title != "";
+    callback submit();
+    callback check();
+    callback connect();
+    callback forget();
+    callback request-close();
+    callback toggle-label(int, bool);
+    callback open-match(string);
+    public function show-matches() { matches-popup.show(); }
+
+    forward-focus: title-input;
+    shortcuts := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape { root.request-close(); return accept; }
+            return reject;
+        }
+        VerticalLayout {
+            padding: 20px;
+            spacing: 12px;
+            HorizontalLayout {
+                Text { text: "Express Todo"; color: #a9b5cf; font-size: 12px; vertical-alignment: center; }
+                Rectangle { horizontal-stretch: 1; background: transparent; }
+                Button { text: "×"; max-width: 32px; clicked => { root.request-close(); } }
+            }
+            title-input := LineEdit {
+                text <=> root.task-title;
+                placeholder-text: "Task name";
+                font-size: 24px;
+                enabled: !root.busy;
+                accepted => { if root.can-submit { root.submit(); } }
+            }
+            TextEdit {
+                text <=> root.description;
+                placeholder-text: "Description";
+                preferred-height: 64px;
+                enabled: !root.busy;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                LineEdit {
+                    text <=> root.schedule;
+                    placeholder-text: "No date · tomorrow at 10 / every Monday";
+                    enabled: !root.busy;
+                    horizontal-stretch: 1;
+                }
+                ComboBox {
+                    model: ["P1 · Urgent", "P2 · High", "P3 · Medium", "P4 · Normal"];
+                    current-index <=> root.priority-index;
+                    enabled: !root.busy;
+                }
+                labels-button := Button {
+                    text: "Labels (" + root.label-count + ")";
+                    enabled: root.ready && !root.busy;
+                    clicked => { labels-popup.show(); }
+                }
+                    labels-popup := PopupWindow {
+                        x: root.width - 290px;
+                        y: 170px;
+                        width: 260px;
+                        height: 290px;
+                        Rectangle {
+                            background: #303341;
+                            border-color: #566079;
+                            border-width: 1px;
+                            VerticalLayout {
+                                padding: 12px;
+                                spacing: 8px;
+                                Text { text: "Labels"; color: #d7dce8; font-weight: 600; }
+                                ScrollView {
+                                    VerticalLayout {
+                                        spacing: 6px;
+                                        for label[index] in root.labels: CheckBox {
+                                            text: label.name;
+                                            checked: label.selected;
+                                            toggled => { root.toggle-label(index, self.checked); }
+                                        }
+                                        if root.labels.length == 0: Text { text: "No labels in Todoist"; color: #a9b5cf; }
+                                        Rectangle { vertical-stretch: 1; background: transparent; }
+                                    }
+                                }
+                            }
+                        }
+                }
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                Button { text: "Today"; enabled: !root.busy; clicked => { root.schedule = "today"; } }
+                Button { text: "Tomorrow"; enabled: !root.busy; clicked => { root.schedule = "tomorrow"; } }
+                Button { text: "Next week"; enabled: !root.busy; clicked => { root.schedule = "next week"; } }
+                Button { text: "No date"; enabled: !root.busy; clicked => { root.schedule = ""; } }
+                Rectangle { horizontal-stretch: 1; background: transparent; }
+            }
+            Text {
+                text: root.status;
+                color: #b0bcd5;
+                wrap: word-wrap;
+                min-height: 38px;
+                vertical-stretch: 1;
+            }
+            Rectangle { height: 1px; background: #454958; }
+            HorizontalLayout {
+                spacing: 8px;
+                ComboBox {
+                    model: root.projects;
+                    current-index <=> root.project-index;
+                    enabled: root.ready && !root.busy;
+                    horizontal-stretch: 1;
+                }
+                Button { text: "Check if exists"; enabled: root.can-submit; clicked => { root.check(); } }
+                Button { text: "Cancel"; clicked => { root.request-close(); } }
+                Button { text: "Add task"; primary: true; enabled: root.can-submit; clicked => { root.submit(); } }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Button { text: root.ready ? "Reconnect Todoist" : "Connect Todoist"; enabled: !root.busy; clicked => { root.connect(); } }
+                Button { text: "Forget connection"; enabled: !root.busy; clicked => { root.forget(); } }
+                Rectangle { horizontal-stretch: 1; background: transparent; }
+                Text { text: "Enter adds · Escape closes"; color: #929eb7; font-size: 11px; vertical-alignment: center; }
+            }
+        }
+    }
+    matches-popup := PopupWindow {
+        x: 16px;
+        y: 30px;
+        width: root.width - 32px;
+        height: root.height - 60px;
+        Rectangle {
+            background: #303341;
+            border-width: 1px;
+            border-color: #69738a;
+            VerticalLayout {
+                padding: 16px;
+                spacing: 12px;
+                Text { text: "Matching active tasks"; color: #d7dce8; font-size: 20px; }
+                ScrollView {
+                    VerticalLayout {
+                        spacing: 10px;
+                        for task in root.matches: HorizontalLayout {
+                            VerticalLayout {
+                                Text { text: task.title; color: #d7dce8; wrap: word-wrap; }
+                                Text { text: task.detail; color: #a9b5cf; wrap: word-wrap; font-size: 12px; }
+                            }
+                            Button { text: "Open"; clicked => { root.open-match(task.id); } }
+                        }
+                        Rectangle { vertical-stretch: 1; background: transparent; }
+                    }
+                }
+                Button { text: "Close"; clicked => { matches-popup.close(); } }
+            }
+        }
+    }
+}

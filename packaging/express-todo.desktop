@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Express Todo
+Comment=Quickly add a task to Todoist
+Exec=express-todo
+Terminal=false
+Type=Application
+Categories=Office;Utility;
+StartupWMClass=io.albibenni.ExpressTodo

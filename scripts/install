@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+cargo build --locked --release
+target_directory=${CARGO_TARGET_DIR:-target}
+install -d "$HOME/.local/bin"
+install -m 0755 "$target_directory/release/express-todo" "$HOME/.local/bin/express-todo"
+if [[ $(uname -s) == Linux ]]; then
+    install -d "$HOME/.local/share/applications"
+    # Desktop Exec fields require double quoting of paths containing spaces.
+    binary="$HOME/.local/bin/express-todo"
+    escaped=${binary//\\/\\\\}
+    escaped=${escaped//\"/\\\"}
+    escaped=${escaped//\$/\\\$}
+    escaped=${escaped//\`/\\\`}
+    escaped=${escaped//%/%%}
+    while IFS= read -r line; do
+        if [[ $line == Exec=* ]]; then
+            printf 'Exec="%s"\n' "$escaped"
+        else
+            printf '%s\n' "$line"
+        fi
+    done < packaging/express-todo.desktop > "$HOME/.local/share/applications/express-todo.desktop"
+fi
+printf '%s\n' "Installed $HOME/.local/bin/express-todo"

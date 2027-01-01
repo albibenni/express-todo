@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+platform=${1:?platform required}
+version=${2:?version required}
+[[ $platform =~ ^[a-z0-9_-]+$ && $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
+name="express-todo-$version-$platform"
+mkdir -p "dist/$name"
+install -m 0755 target/release/express-todo "dist/$name/express-todo"
+cp README.md DESIGN.md LICENSE "dist/$name/"
+cp -R packaging docs "dist/$name/"
+tar -czf "dist/$name.tar.gz" -C dist "$name"
+if command -v sha256sum >/dev/null 2>&1; then
+    (cd dist && sha256sum "$name.tar.gz" > "$name.tar.gz.sha256")
+else
+    (cd dist && shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256")
+fi
+rm -r -- "dist/$name"

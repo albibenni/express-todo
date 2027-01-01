@@ -1,0 +1,14 @@
+/target/
+/dist/
+/.cache/
+/.idea/
+/.vscode/
+.DS_Store
+*.swp
+*.swo
+*.log
+.env
+.env.*
+!.env.example
+*credentials*.json
+*tokens*.json

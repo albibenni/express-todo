@@ -1,0 +1,7 @@
+# Merge into the existing sections in ~/.aerospace.toml; check for conflicts first.
+[mode.main.binding]
+cmd-alt-t = 'exec-and-forget "$HOME/.local/bin/express-todo"'
+
+[[on-window-detected]]
+if.window-title-regex-substring = '^Express Todo$'
+run = 'layout floating'
