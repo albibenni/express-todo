@@ -14,6 +14,9 @@ Features:
 - Browser-based OAuth with PKCE S256 and credentials stored in Secret Service on Linux or Keychain on macOS.
 - Single-instance toggle and a responsive interface while network/keyring work runs on a worker thread.
 - Safe demo mode with no selection capture, keyring access, or Todoist calls.
+- Persistent field labels, keyboard-operable controls, native accessibility integration, and a contrast-checked dark palette. Account options are in the header; the disconnected view offers a prominent Connect action.
+
+See [UI and accessibility guidelines](docs/UI.md) for palette, interaction, and validation rules. [Disconnected preview](docs/disconnected.png).
 
 ## Build and install
 
@@ -98,7 +101,7 @@ cargo run --locked -- --smoke-test  # briefly render sample UI, then exit
 cargo run --locked --example screenshot -- docs/dialog.png
 ```
 
-Tests cover task validation/serialization, PKCE callback validation, pagination, literal matching, token refresh/retry, selection deadlines, single-instance socket behavior, and headless UI state/keyboard interaction. Test transports and keyrings are isolated fixtures; tests never authorize an account or create a live task.
+Tests cover task validation/serialization, PKCE callback validation, pagination, literal matching, token refresh/retry, selection deadlines, single-instance socket behavior, headless keyboard/accessibility actions, persistent field names, popover dismissal, small-window action visibility, live status semantics, and palette contrast. Test transports and keyrings are isolated fixtures; tests never authorize an account or create a live task.
 
 Some tests bind temporary localhost/Unix sockets. Run them in an environment permitting local sockets; restricted sandboxes may reject them. UI tests use Slint's headless testing backend, and Linux CI also renders the demo under Xvfb with the actual software renderer.
 

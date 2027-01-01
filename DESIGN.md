@@ -4,6 +4,8 @@
 | --- | --- | --- |
 | Linux and macOS UI | Rust + Slint | Shared compiled interface; no Python or bundled browser engine. |
 | Runtime cost | Launch from Hyprland/AeroSpace; exit on dismissal | Existing window manager owns the shortcut; no extra idle daemon. |
+| Accessibility | Persistent labels, Slint native bridge, shared keyboard/accessibility button behavior | Screen-reader semantics and visual affordances are validated separately; see docs/UI.md. |
+| Color | Semantic dark palette with a restrained coral accent | Contrast thresholds are tested from exported theme tokens; selection and status also have text/state cues. |
 | Shortcut | Super+Alt+T on Linux; Cmd+Alt+T example on Mac | Preserves browser/terminal Ctrl+Shift+T behavior. Check conflicts on each machine. |
 | Task rules | `domain.rs` validates drafts and serializes payloads | No UI, keyring or network dependencies in task policy. |
 | Todoist boundary | `api.rs`, injectable HTTP, Secrets and clock | Deterministic API tests; all UI network work stays on one worker thread. |

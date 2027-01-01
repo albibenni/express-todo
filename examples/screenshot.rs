@@ -4,6 +4,7 @@ use slint::{ComponentHandle, ModelRc, VecModel};
 use std::{fs::File, io::BufWriter, time::Duration};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let disconnected = std::env::args().any(|arg| arg == "--disconnected");
     let path = std::env::args()
         .nth(1)
         .unwrap_or_else(|| "docs/dialog.png".into());
@@ -25,6 +26,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ui.set_label_count(1);
     ui.set_ready(true);
     ui.set_status("Ready · credentials stay in your desktop keyring.".into());
+    if disconnected {
+        ui.set_ready(false);
+        ui.set_project_index(0);
+        ui.set_label_count(0);
+        ui.set_status("Connect Todoist once. Credentials stay in the desktop keyring.".into());
+    }
     let weak = ui.as_weak();
     slint::Timer::single_shot(Duration::from_millis(500), move || {
         let ui = weak.upgrade().expect("screenshot window");

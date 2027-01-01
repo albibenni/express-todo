@@ -1,15 +1,18 @@
-import { Button, CheckBox, ComboBox, LineEdit, ScrollView, TextEdit, VerticalBox, HorizontalBox } from "std-widgets.slint";
+import { CheckBox, ComboBox, LineEdit, ScrollView, TextEdit } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { ActionButton, FieldFrame, FieldLabel } from "controls.slint";
+export { Theme } from "theme.slint";
 
 export struct LabelChoice { name: string, selected: bool }
 export struct MatchRow { id: string, title: string, detail: string }
 
 export component MainWindow inherits Window {
     title: "Express Todo";
-    preferred-width: 660px;
-    preferred-height: 440px;
-    min-width: 600px;
-    min-height: 420px;
-    background: #303341;
+    preferred-width: 700px;
+    preferred-height: 640px;
+    min-width: 640px;
+    min-height: 500px;
+    background: Theme.canvas;
     default-font-family: "sans-serif";
     default-font-size: 14px;
 
@@ -36,143 +39,291 @@ export component MainWindow inherits Window {
     public function show-matches() { matches-popup.show(); }
 
     forward-focus: title-input;
-    shortcuts := FocusScope {
+    FocusScope {
         key-pressed(event) => {
             if event.text == Key.Escape { root.request-close(); return accept; }
             return reject;
         }
         VerticalLayout {
-            padding: 20px;
-            spacing: 12px;
+            padding: 22px;
+            spacing: 16px;
             HorizontalLayout {
-                Text { text: "Express Todo"; color: #a9b5cf; font-size: 12px; vertical-alignment: center; }
+                spacing: 12px;
+                Text { text: "New task"; color: Theme.text; font-size: 23px; font-weight: 600; }
                 Rectangle { horizontal-stretch: 1; background: transparent; }
-                Button { text: "×"; max-width: 32px; clicked => { root.request-close(); } }
-            }
-            title-input := LineEdit {
-                text <=> root.task-title;
-                placeholder-text: "Task name";
-                font-size: 24px;
-                enabled: !root.busy;
-                accepted => { if root.can-submit { root.submit(); } }
-            }
-            TextEdit {
-                text <=> root.description;
-                placeholder-text: "Description";
-                preferred-height: 64px;
-                enabled: !root.busy;
-            }
-            HorizontalLayout {
-                spacing: 8px;
-                LineEdit {
-                    text <=> root.schedule;
-                    placeholder-text: "No date · tomorrow at 10 / every Monday";
+                Rectangle {
+                    width: connection-label.preferred-width + 22px;
+                    height: 30px;
+                    border-radius: 15px;
+                    background: Theme.surface;
+                    border-width: 1px;
+                    border-color: Theme.divider;
+                    connection-label := Text {
+                        text: root.busy ? "Working…" : root.ready ? "Ready" : "Not connected";
+                        color: Theme.muted;
+                        font-size: 12px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                ActionButton {
+                    text: "Account";
+                    accessible-label: "Account options";
                     enabled: !root.busy;
-                    horizontal-stretch: 1;
+                    clicked => { account-popup.show(); }
                 }
-                ComboBox {
-                    model: ["P1 · Urgent", "P2 · High", "P3 · Medium", "P4 · Normal"];
-                    current-index <=> root.priority-index;
-                    enabled: !root.busy;
-                }
-                labels-button := Button {
-                    text: "Labels (" + root.label-count + ")";
-                    enabled: root.ready && !root.busy;
-                    clicked => { labels-popup.show(); }
-                }
-                    labels-popup := PopupWindow {
-                        x: root.width - 290px;
-                        y: 170px;
-                        width: 260px;
-                        height: 290px;
-                        Rectangle {
-                            background: #303341;
-                            border-color: #566079;
-                            border-width: 1px;
-                            VerticalLayout {
-                                padding: 12px;
-                                spacing: 8px;
-                                Text { text: "Labels"; color: #d7dce8; font-weight: 600; }
-                                ScrollView {
-                                    VerticalLayout {
-                                        spacing: 6px;
-                                        for label[index] in root.labels: CheckBox {
-                                            text: label.name;
-                                            checked: label.selected;
-                                            toggled => { root.toggle-label(index, self.checked); }
-                                        }
-                                        if root.labels.length == 0: Text { text: "No labels in Todoist"; color: #a9b5cf; }
-                                        Rectangle { vertical-stretch: 1; background: transparent; }
-                                    }
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding-left: 3px;
+                    padding-right: 3px;
+                    padding-bottom: 4px;
+                    spacing: 16px;
+                    VerticalLayout {
+                        spacing: 6px;
+                        FieldLabel { text: "Task name"; }
+                        FieldFrame {
+                            preferred-height: 48px;
+                            focused: title-input.has-focus;
+                            title-input := LineEdit {
+                                width: parent.width;
+                                height: parent.height;
+                                text <=> root.task-title;
+                                placeholder-text: "What needs to be done?";
+                                font-size: 22px;
+                                accessible-label: "Task name";
+                                accessible-description: "Required. Press Enter to add this task when connected.";
+                                enabled: !root.busy;
+                                accepted => { if root.can-submit { root.submit(); } }
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 6px;
+                        HorizontalLayout {
+                            FieldLabel { text: "Description"; }
+                            Text { text: "Optional"; color: Theme.muted; font-size: 12px; horizontal-alignment: right; }
+                        }
+                        FieldFrame {
+                            preferred-height: 72px;
+                            focused: description-input.has-focus;
+                            description-input := TextEdit {
+                                width: parent.width;
+                                height: parent.height;
+                                text <=> root.description;
+                                placeholder-text: "Add details or a link";
+                                accessible-label: "Description";
+                                accessible-description: "Optional. Supports multiple lines.";
+                                enabled: !root.busy;
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 8px;
+                        FieldLabel { text: "Schedule"; }
+                        FieldFrame {
+                            preferred-height: 42px;
+                            focused: schedule-input.has-focus;
+                            schedule-input := LineEdit {
+                                width: parent.width;
+                                height: parent.height;
+                                text <=> root.schedule;
+                                placeholder-text: "No date — try tomorrow at 10 or every Monday";
+                                accessible-label: "Schedule";
+                                accessible-description: "Optional. Enter a date, time or recurring schedule, or choose a preset below.";
+                                enabled: !root.busy;
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            ActionButton { text: root.schedule == "today" ? "✓ Today" : "Today"; compact: true; checkable: true; checked: root.schedule == "today"; enabled: !root.busy; clicked => { root.schedule = "today"; } }
+                            ActionButton { text: root.schedule == "tomorrow" ? "✓ Tomorrow" : "Tomorrow"; compact: true; checkable: true; checked: root.schedule == "tomorrow"; enabled: !root.busy; clicked => { root.schedule = "tomorrow"; } }
+                            ActionButton { text: root.schedule == "next week" ? "✓ Next week" : "Next week"; compact: true; checkable: true; checked: root.schedule == "next week"; enabled: !root.busy; clicked => { root.schedule = "next week"; } }
+                            ActionButton { text: root.schedule == "" ? "✓ No date" : "No date"; compact: true; checkable: true; checked: root.schedule == ""; enabled: !root.busy; clicked => { root.schedule = ""; } }
+                            Rectangle { horizontal-stretch: 1; background: transparent; }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        VerticalLayout {
+                            horizontal-stretch: 2;
+                            spacing: 6px;
+                            FieldLabel { text: "Project"; }
+                            FieldFrame {
+                                preferred-height: 42px;
+                                focused: project-input.has-focus;
+                                project-input := ComboBox {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    model: root.projects;
+                                    current-index <=> root.project-index;
+                                    accessible-label: "Project";
+                                    accessible-description: root.ready ? "Choose which Todoist project receives this task." : "Connect Todoist to choose a project.";
+                                    enabled: root.ready && !root.busy;
                                 }
                             }
                         }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 6px;
+                            FieldLabel { text: "Priority"; }
+                            FieldFrame {
+                                preferred-height: 42px;
+                                focused: priority-input.has-focus;
+                                priority-input := ComboBox {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    model: ["P1 · Urgent", "P2 · High", "P3 · Medium", "P4 · Normal"];
+                                    current-index <=> root.priority-index;
+                                    accessible-label: "Priority";
+                                    accessible-description: "P1 is urgent. P4 is normal.";
+                                    enabled: !root.busy;
+                                }
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 6px;
+                            FieldLabel { text: "Labels"; }
+                            ActionButton {
+                                text: root.label-count == 0 ? "Choose labels" : root.label-count + " selected";
+                                accessible-label: "Choose labels";
+                                accessible-description: root.ready ? root.label-count + " labels selected. Open to choose labels." : "Connect Todoist to choose labels.";
+                                enabled: root.ready && !root.busy;
+                                clicked => { labels-popup.show(); }
+                            }
+                        }
+                    }
                 }
             }
-            HorizontalLayout {
-                spacing: 6px;
-                Button { text: "Today"; enabled: !root.busy; clicked => { root.schedule = "today"; } }
-                Button { text: "Tomorrow"; enabled: !root.busy; clicked => { root.schedule = "tomorrow"; } }
-                Button { text: "Next week"; enabled: !root.busy; clicked => { root.schedule = "next week"; } }
-                Button { text: "No date"; enabled: !root.busy; clicked => { root.schedule = ""; } }
-                Rectangle { horizontal-stretch: 1; background: transparent; }
-            }
-            Text {
-                text: root.status;
-                color: #b0bcd5;
-                wrap: word-wrap;
-                min-height: 38px;
-                vertical-stretch: 1;
-            }
-            Rectangle { height: 1px; background: #454958; }
-            HorizontalLayout {
-                spacing: 8px;
-                ComboBox {
-                    model: root.projects;
-                    current-index <=> root.project-index;
-                    enabled: root.ready && !root.busy;
-                    horizontal-stretch: 1;
+            Rectangle {
+                background: Theme.surface;
+                border-radius: 8px;
+                min-height: 66px;
+                VerticalLayout {
+                    padding: 12px;
+                    HorizontalLayout {
+                        spacing: 12px;
+                        VerticalLayout {
+                            spacing: 4px;
+                            if !root.ready: Text { text: "Connect your account"; color: Theme.text; font-weight: 600; font-size: 14px; }
+                            Text {
+                                text: root.status;
+                                color: Theme.muted;
+                                font-size: 13px;
+                                wrap: word-wrap;
+                                min-width: 0px;
+                                accessible-live-region: polite;
+                            }
+                        }
+                        if !root.ready: ActionButton { text: "Connect Todoist"; primary: true; enabled: !root.busy; clicked => { root.connect(); } }
+                    }
                 }
-                Button { text: "Check if exists"; enabled: root.can-submit; clicked => { root.check(); } }
-                Button { text: "Cancel"; clicked => { root.request-close(); } }
-                Button { text: "Add task"; primary: true; enabled: root.can-submit; clicked => { root.submit(); } }
             }
+            Rectangle { height: 1px; background: Theme.divider; }
             HorizontalLayout {
-                spacing: 8px;
-                Button { text: root.ready ? "Reconnect Todoist" : "Connect Todoist"; enabled: !root.busy; clicked => { root.connect(); } }
-                Button { text: "Forget connection"; enabled: !root.busy; clicked => { root.forget(); } }
+                spacing: 10px;
+                ActionButton { text: "Check if exists"; enabled: root.can-submit; clicked => { root.check(); } }
                 Rectangle { horizontal-stretch: 1; background: transparent; }
-                Text { text: "Enter adds · Escape closes"; color: #929eb7; font-size: 11px; vertical-alignment: center; }
+                ActionButton { text: "Cancel"; clicked => { root.request-close(); } }
+                ActionButton { text: "Add task"; primary: true; min-width: 112px; enabled: root.can-submit; clicked => { root.submit(); } }
+            }
+            Text { text: "Enter to add · Esc to close"; color: Theme.muted; font-size: 12px; horizontal-alignment: right; }
+        }
+    }
+    account-popup := PopupWindow {
+        x: root.width - 290px;
+        y: 66px;
+        width: 268px;
+        height: 164px;
+        forward-focus: account-focus;
+        account-focus := FocusScope {
+            key-pressed(event) => { if event.text == Key.Escape { account-popup.close(); return accept; } return reject; }
+            Rectangle {
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border;
+                border-radius: 8px;
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    Text { text: "Account options"; color: Theme.text; font-weight: 600; }
+                    ActionButton { text: root.ready ? "Reconnect Todoist" : "Connect Todoist"; clicked => { account-popup.close(); root.connect(); } }
+                    ActionButton { text: "Forget connection"; clicked => { account-popup.close(); root.forget(); } }
+                }
+            }
+        }
+    }
+    labels-popup := PopupWindow {
+        x: root.width - 310px;
+        y: 180px;
+        width: 288px;
+        height: 320px;
+        forward-focus: labels-focus;
+        labels-focus := FocusScope {
+            key-pressed(event) => { if event.text == Key.Escape { labels-popup.close(); return accept; } return reject; }
+            Rectangle {
+                background: Theme.surface;
+                border-color: Theme.border;
+                border-width: 1px;
+                border-radius: 8px;
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 12px;
+                    Text { text: "Choose labels"; color: Theme.text; font-size: 18px; font-weight: 600; }
+                    ScrollView {
+                        VerticalLayout {
+                            spacing: 8px;
+                            for label[index] in root.labels: CheckBox {
+                                text: label.name;
+                                min-height: 36px;
+                                checked: label.selected;
+                                toggled => { root.toggle-label(index, self.checked); }
+                            }
+                            if root.labels.length == 0: Text { text: "No labels in Todoist"; color: Theme.muted; }
+                            Rectangle { vertical-stretch: 1; background: transparent; }
+                        }
+                    }
+                    ActionButton { text: "Done"; clicked => { labels-popup.close(); } }
+                }
             }
         }
     }
     matches-popup := PopupWindow {
-        x: 16px;
-        y: 30px;
-        width: root.width - 32px;
-        height: root.height - 60px;
-        Rectangle {
-            background: #303341;
-            border-width: 1px;
-            border-color: #69738a;
-            VerticalLayout {
-                padding: 16px;
-                spacing: 12px;
-                Text { text: "Matching active tasks"; color: #d7dce8; font-size: 20px; }
-                ScrollView {
-                    VerticalLayout {
-                        spacing: 10px;
-                        for task in root.matches: HorizontalLayout {
-                            VerticalLayout {
-                                Text { text: task.title; color: #d7dce8; wrap: word-wrap; }
-                                Text { text: task.detail; color: #a9b5cf; wrap: word-wrap; font-size: 12px; }
+        x: 20px;
+        y: 50px;
+        width: root.width - 40px;
+        height: root.height - 100px;
+        forward-focus: matches-focus;
+        matches-focus := FocusScope {
+            key-pressed(event) => { if event.text == Key.Escape { matches-popup.close(); return accept; } return reject; }
+            Rectangle {
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border;
+                border-radius: 8px;
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 16px;
+                    Text { text: "Matching active tasks"; color: Theme.text; font-size: 21px; font-weight: 600; }
+                    ScrollView {
+                        VerticalLayout {
+                            spacing: 14px;
+                            for task in root.matches: HorizontalLayout {
+                                spacing: 12px;
+                                VerticalLayout {
+                                    spacing: 6px;
+                                    Text { text: task.title; color: Theme.text; wrap: word-wrap; min-width: 0px; }
+                                    Text { text: task.detail; color: Theme.muted; wrap: word-wrap; min-width: 0px; font-size: 13px; }
+                                }
+                                ActionButton { text: "Open"; accessible-label: "Open task: " + task.title; clicked => { root.open-match(task.id); } }
                             }
-                            Button { text: "Open"; clicked => { root.open-match(task.id); } }
+                            Rectangle { vertical-stretch: 1; background: transparent; }
                         }
-                        Rectangle { vertical-stretch: 1; background: transparent; }
                     }
+                    ActionButton { text: "Close"; clicked => { matches-popup.close(); } }
                 }
-                Button { text: "Close"; clicked => { matches-popup.close(); } }
             }
         }
     }

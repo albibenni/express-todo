@@ -1,0 +1,90 @@
+import { Theme } from "theme.slint";
+
+export component FieldLabel inherits Text {
+    color: Theme.muted;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+export component FieldFrame inherits Rectangle {
+    in property <bool> focused;
+    background: Theme.field;
+    border-radius: 7px;
+    border-width: root.focused ? 2px : 1px;
+    border-color: root.focused ? Theme.focus : Theme.border;
+    Rectangle {
+        x: 3px;
+        y: 3px;
+        width: parent.width - 6px;
+        height: parent.height - 6px;
+        background: transparent;
+        @children
+    }
+}
+
+export component ActionButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <bool> primary: false;
+    in property <bool> checkable: false;
+    in property <bool> checked: false;
+    in property <bool> compact: false;
+    callback clicked();
+    min-width: max(72px, caption.min-width + 28px);
+    min-height: root.compact ? 32px : 40px;
+    preferred-height: root.compact ? 32px : 40px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: 7px;
+    border-width: 1px;
+    border-color: root.checked ? Theme.accent : root.primary && root.enabled ? Theme.accent : Theme.border;
+    background: !root.enabled ? Theme.disabled-surface : root.primary
+        ? (pointer.pressed ? Theme.accent-pressed : pointer.has-hover ? Theme.accent-hover : Theme.accent)
+        : pointer.pressed || pointer.has-hover || root.checked ? Theme.field : Theme.surface;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-checkable: root.checkable;
+    accessible-checked: root.checked;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    forward-focus: keyboard;
+
+    if keyboard.has-focus && root.enabled: Rectangle {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        border-radius: 10px;
+        background: transparent;
+        border-width: 2px;
+        border-color: Theme.focus;
+    }
+    caption := Text {
+        text: root.text;
+        color: !root.enabled ? Theme.disabled-text : root.primary ? Theme.on-accent : Theme.text;
+        font-size: root.compact ? 13px : 14px;
+        font-weight: root.primary ? 600 : 400;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+    keyboard := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " { return accept; }
+            return reject;
+        }
+        key-released(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    pointer := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: MouseCursor.pointer;
+        clicked => { keyboard.focus(); root.clicked(); }
+    }
+}
