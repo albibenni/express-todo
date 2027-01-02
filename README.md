@@ -126,7 +126,7 @@ Run `make` or `make help` to list the development commands. Common workflows:
 ```bash
 make demo       # sample data; no account access
 make check      # formatting, Clippy, and all Rust/Linux Lua checks
-make release    # optimized binary in target/release
+make build-release # optimized binary in target/release
 make install    # build release and update ~/.local/bin/express-todo
 ```
 
@@ -160,6 +160,6 @@ Before releasing, create `albibenni/homebrew-tap` and add these Actions reposito
 
 For AUR releases, register an AUR account and add a dedicated SSH public key to it. Ensure the account can publish `express-todo-bin` (the first push creates it if the name is available), and add the matching private key as the Actions secret `AUR_SSH_PRIVATE_KEY`. The updater generates `.SRCINFO` with Arch's `makepkg` and pushes the package after the GitHub release. If the name is already owned by someone else, that account must grant co-maintainer access before publishing.
 
-Update the package version and lockfile, commit, tag (for example `git tag v0.1.0`), and push the tag. The release is published before the tap is updated, so a failed tap or AUR update leaves the GitHub release available; fix the issue and rerun the failed job. Local setup does not push commits, publish a release, or upload credentials. Protect `main` and require CI in your repository settings if desired.
+Run `make release TYPE=patch`, `TYPE=minor`, or `TYPE=major` to update the version in `Cargo.toml` and `Cargo.lock`. For the first release of the current version, use `make release TYPE=current`. This requires Python 3.11 or newer and checks for an existing local tag. Review and commit the changes, push the commit, then run the printed `git tag` and `git push` commands. Check the remote for an existing tag before publishing. The release is published before the tap is updated, so a failed tap or AUR update leaves the GitHub release available; fix the issue and rerun the failed job. Local setup does not push commits, publish a release, or upload credentials. Protect `main` and require CI in your repository settings if desired.
 
 The application source is MIT licensed. Its UI is made with Slint, which has its own [licensing options](https://slint.dev/license); dependencies retain their respective licenses.

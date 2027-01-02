@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help build release install check test lint fmt fmt-check run blank demo smoke screenshot screenshot-disconnected hooks clean
+.PHONY: help build build-release release install check test lint fmt fmt-check run blank demo smoke screenshot screenshot-disconnected hooks clean
 
 help: ## Show available commands
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / {printf "  %-24s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -8,8 +8,11 @@ help: ## Show available commands
 build: ## Build the debug binary in target/debug
 	cargo build --locked
 
-release: ## Build the optimized binary in target/release
+build-release: ## Build the optimized binary in target/release
 	cargo build --locked --release
+
+release: ## Prepare a release: TYPE=current, patch, minor, or major
+	./scripts/prepare-release "$(TYPE)"
 
 install: ## Build release and install to ~/.local/bin, plus desktop integration
 	./scripts/install

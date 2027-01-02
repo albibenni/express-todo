@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Prepare the project version for a tagged release."""
+
+import re
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+root = Path(__file__).resolve().parent.parent
+kind = sys.argv[1] if len(sys.argv) == 2 else ""
+if kind not in {"current", "patch", "minor", "major"}:
+    sys.exit("Usage: make release TYPE=current|patch|minor|major")
+
+manifest_path = root / "Cargo.toml"
+lock_path = root / "Cargo.lock"
+manifest = manifest_path.read_text()
+lock = lock_path.read_text()
+package = tomllib.loads(manifest)["package"]
+version = package["version"]
+parts = re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version)
+if not parts or package["name"] != "express-todo":
+    sys.exit("Expected express-todo with a stable X.Y.Z version in Cargo.toml")
+locked = [p for p in tomllib.loads(lock)["package"] if p["name"] == package["name"]]
+if len(locked) != 1 or locked[0]["version"] != version:
+    sys.exit("Cargo.lock package version does not match Cargo.toml")
+major, minor, patch = map(int, parts.groups())
+if kind == "patch":
+    patch += 1
+elif kind == "minor":
+    minor, patch = minor + 1, 0
+elif kind == "major":
+    major, minor, patch = major + 1, 0, 0
+new_version = f"{major}.{minor}.{patch}"
+tag = f"v{new_version}"
+existing = subprocess.run(
+    ["git", "tag", "--list", tag], cwd=root, check=True, capture_output=True, text=True
+)
+if existing.stdout.strip():
+    sys.exit(f"Tag {tag} already exists locally; choose another release version")
+
+manifest_pattern = r'(?ms)(^\[package\]\s*\n(?:(?!^\[).)*?^version\s*=\s*")' + re.escape(version) + r'("\s*$)'
+lock_pattern = r'(?m)(^name = "express-todo"\nversion = ")' + re.escape(version) + r'("$)'
+new_manifest, manifest_count = re.subn(manifest_pattern, lambda m: m[1] + new_version + m[2], manifest)
+new_lock, lock_count = re.subn(lock_pattern, lambda m: m[1] + new_version + m[2], lock)
+if manifest_count != 1 or lock_count != 1:
+    sys.exit("Could not safely update the package version in both Cargo files")
+if new_version != version:
+    manifest_path.write_text(new_manifest)
+    lock_path.write_text(new_lock)
+    print(f"Prepared {version} → {new_version} in Cargo.toml and Cargo.lock.")
+else:
+    print(f"Prepared the current version {version} for release.")
+print("Review and commit any changes, then publish the release with:")
+print(f"  git tag {tag}")
+print(f"  git push origin {tag}")
+print("Push the release commit to your branch before pushing the tag.")
