@@ -43,6 +43,12 @@ rustup override set 1.97.1
 
 The installer builds an optimized binary at `~/.local/bin/express-todo`. On Linux it also installs a desktop launcher. It does not edit window-manager bindings automatically. A running Linux Secret Service provider, such as GNOME Keyring or KeePassXC's Secret Service integration, is required for authentication; credentials are never written to a plaintext fallback file.
 
+## Arch Linux / AUR
+
+After the AUR package has been published, install the x86-64 release with an AUR helper, for example `yay -S express-todo-bin`. The package installs `express-todo` in `/usr/bin` and the desktop launcher. A Secret Service provider is required for authentication; install `wl-clipboard` on Wayland or `xclip` on X11 to capture selected text.
+
+For Hyprland, copy `/usr/share/doc/express-todo-bin/hyprland-dismiss.lua` to `~/.config/express-todo/hyprland-dismiss.lua` and change its `binary` variable to `/usr/bin/express-todo`. Use `/usr/bin/express-todo` in the binding below as well.
+
 ## Hyprland / Omarchy
 
 Check existing bindings before adding **Super+Alt+T**. The Omarchy Lua example is [packaging/hyprland.lua](packaging/hyprland.lua). Put its binding in your personal bindings file and its window rule in your personal windows file. The binding's description automatically appears in **Super+K**.
@@ -147,11 +153,13 @@ Run `./scripts/setup-hooks` once per clone. Git does not automatically activate 
 - **pre-commit:** `cargo fmt --check` and staged whitespace validation. It does not rewrite files or stash your work.
 - **pre-push:** `./scripts/check`, including all tests and Clippy with warnings denied.
 - **CI:** pushes to `main` and pull requests run the same checks on Ubuntu and macOS 26 on Apple Silicon.
-- **Release:** a pushed `vX.Y.Z` tag, matching Cargo.toml, must pass CI before Linux archives and signed, notarized macOS app archives and SHA-256 checksums are published as a GitHub Release. The tap updater then updates `Casks/express-todo.rb` in the repository owner’s `homebrew-tap` repository. The publishing job has repository-write permission; the tap updater uses a separately scoped token.
+- **Release:** a pushed `vX.Y.Z` tag, matching Cargo.toml, must pass CI before Linux archives and signed, notarized macOS app archives and SHA-256 checksums are published as a GitHub Release. The AUR updater publishes `express-todo-bin`, and the tap updater updates `Casks/express-todo.rb` in the repository owner’s `homebrew-tap` repository. The publishing job has repository-write permission; the tap updater uses a separately scoped token.
 - **Dependabot:** monthly Rust and GitHub Actions updates, with the Slint crates grouped together.
 
 Before releasing, create `albibenni/homebrew-tap` and add these Actions repository secrets: `MACOS_CERTIFICATE` (base64-encoded Developer ID Application .p12 with its private key), `MACOS_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and `HOMEBREW_TAP_TOKEN` (a token with Contents read/write access to the tap). Release secrets should only be available to trusted tag-triggered workflows. The tap must be in the same GitHub account or organization as this repository.
 
-Update the package version and lockfile, commit, tag (for example `git tag v0.1.0`), and push the tag. The release is published before the tap is updated, so a failed tap update leaves the GitHub release available; fix the issue and rerun the failed job. Local setup does not push commits, publish a release, or upload credentials. Protect `main` and require CI in your repository settings if desired.
+For AUR releases, register an AUR account and add a dedicated SSH public key to it. Ensure the account can publish `express-todo-bin` (the first push creates it if the name is available), and add the matching private key as the Actions secret `AUR_SSH_PRIVATE_KEY`. The updater generates `.SRCINFO` with Arch's `makepkg` and pushes the package after the GitHub release. If the name is already owned by someone else, that account must grant co-maintainer access before publishing.
+
+Update the package version and lockfile, commit, tag (for example `git tag v0.1.0`), and push the tag. The release is published before the tap is updated, so a failed tap or AUR update leaves the GitHub release available; fix the issue and rerun the failed job. Local setup does not push commits, publish a release, or upload credentials. Protect `main` and require CI in your repository settings if desired.
 
 The application source is MIT licensed. Its UI is made with Slint, which has its own [licensing options](https://slint.dev/license); dependencies retain their respective licenses.
