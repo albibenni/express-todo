@@ -11,7 +11,7 @@ build: ## Build the debug binary in target/debug
 build-release: ## Build the optimized binary in target/release
 	cargo build --locked --release
 
-release: ## Prepare a release: TYPE=current, patch, minor, or major
+release: ## Commit, tag and push a release (TYPE=patch by default)
 	./scripts/prepare-release "$(TYPE)"
 
 install: ## Build release and install to ~/.local/bin, plus desktop integration
