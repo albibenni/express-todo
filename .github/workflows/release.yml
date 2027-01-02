@@ -25,7 +25,7 @@ jobs:
     env:
       PLATFORM: ${{ matrix.platform }}
       CARGO_BUILD_JOBS: 3
-      MACOSX_DEPLOYMENT_TARGET: ${{ runner.os == 'macOS' && '26.0' || '' }}
+      MACOSX_DEPLOYMENT_TARGET: ${{ matrix.os == 'macos-26' && '26.0' || '' }}
     steps:
       - uses: actions/checkout@v6
         with:
