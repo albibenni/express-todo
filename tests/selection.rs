@@ -1,11 +1,11 @@
-use express_todo::desktop::capture_command;
+use express_todo::desktop::{capture_command, selected_or_clipboard};
 use std::{
     process::Command,
     time::{Duration, Instant},
 };
 
 #[test]
-fn failed_or_stalled_selection_is_empty_without_a_clipboard_fallback() {
+fn failed_or_stalled_commands_return_empty() {
     let mut selected = Command::new("sh");
     selected.args(["-c", "printf 'selected text'"]);
     assert_eq!(
@@ -20,6 +20,22 @@ fn failed_or_stalled_selection_is_empty_without_a_clipboard_fallback() {
     let now = Instant::now();
     assert_eq!(capture_command(stalled, Duration::from_millis(40)), "");
     assert!(now.elapsed() < Duration::from_secs(1));
+}
+
+#[test]
+fn selection_takes_priority_and_clipboard_is_a_lazy_fallback() {
+    assert_eq!(
+        selected_or_clipboard(
+            || "selected".into(),
+            || panic!("clipboard should not be read")
+        ),
+        "selected"
+    );
+    assert_eq!(
+        selected_or_clipboard(|| "  ".into(), || "clipboard".into()),
+        "clipboard"
+    );
+    assert_eq!(selected_or_clipboard(String::new, String::new), "");
 }
 
 #[test]

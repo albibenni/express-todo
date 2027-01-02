@@ -23,7 +23,7 @@ See [UI and accessibility guidelines](docs/UI.md) for palette, interaction, and 
 
 Use Rust **1.97.1** with `rustfmt` and `clippy` (the dependency minimum is Rust 1.95). Cargo.lock is committed for reproducible dependency resolution.
 
-On Arch/Omarchy, the build needs a compiler, `pkgconf`, D-Bus development files, fontconfig/freetype, libxkbcommon, and Wayland/X11 libraries. For selection capture, install `wl-clipboard`. On Ubuntu:
+On Arch/Omarchy, the build needs a compiler, `pkgconf`, D-Bus development files, fontconfig/freetype, libxkbcommon, and Wayland/X11 libraries. For text capture, install `wl-clipboard` on Wayland or `xclip` on X11. On Ubuntu:
 
 ```bash
 sudo apt-get install build-essential pkg-config libdbus-1-dev \
@@ -71,15 +71,15 @@ if.window-title-regex-substring = '^Express Todo$'
 run = 'layout floating'
 ```
 
-Reload AeroSpace with `aerospace reload-config`. Selected text is read from the previously focused application's `AXSelectedText` Accessibility attribute before the dialog takes focus. Grant Express Todo access under **System Settings → Privacy & Security → Accessibility**. If the calling terminal/AeroSpace is the identity macOS lists, grant the listed launcher access as appropriate. Rebuilding/moving an unsigned binary can require reauthorizing it. Some apps do not expose selected text; those open an empty title.
+Reload AeroSpace with `aerospace reload-config`. Selected text is read from the previously focused application's `AXSelectedText` Accessibility attribute before the dialog takes focus. Grant Express Todo access under **System Settings → Privacy & Security → Accessibility**. If the calling terminal/AeroSpace is the identity macOS lists, grant the listed launcher access as appropriate. Rebuilding/moving an unsigned binary can require reauthorizing it. When selected text is unavailable, the current clipboard text is used.
 
 The macOS release archives contain command-line executables, not notarized `.app` bundles. Build locally for personal use or sign/package them through your own Apple distribution process. Actual macOS selection and Keychain behavior still need testing on a Mac; CI compiles and tests the platform code on both Apple Silicon and Intel.
 
 ## Selection behavior
 
-- Linux reads only Wayland's **PRIMARY** selection using a bounded `wl-paste` request. Apps that do not publish PRIMARY open an empty title. PRIMARY can remain populated after a visual selection is cleared; Wayland does not provide a universal way to distinguish that stale selection from a current highlight.
-- macOS reads the Accessibility selected-text attribute. Without permission, a supported text element, or selected text, the title is empty.
-- Neither platform reads the regular clipboard or synthesizes Copy. Use `express-todo --blank` to explicitly skip capture.
+- Linux reads the **PRIMARY** selection using `wl-paste` on Wayland or `xclip` on X11, then falls back to the regular clipboard if the selection is empty. PRIMARY can remain populated after a visual selection is cleared, so it may contain an earlier selection.
+- macOS reads the Accessibility selected-text attribute, then falls back to the current clipboard text if selection is unavailable or empty.
+- Neither platform synthesizes Copy. Use `express-todo --blank` to explicitly skip capture.
 
 No active-page URL or Obsidian note link is inferred. Paste a link into the description when needed.
 
@@ -87,7 +87,7 @@ No active-page URL or Obsidian note link is inferred. Paste a link into the desc
 
 Type a trailing date shortcut in the title: `Review notes 2d` schedules two days from your computer's local date and submits the title `Review notes`. Use positive whole numbers with `d` (days), `w` (seven-day weeks), or `m` (calendar months), in either case. Month additions clamp to the last valid day: January 31 + `1m` becomes February 28, or February 29 in a leap year. Invalid shortcuts stay literal title text. Only the final token is recognized.
 
-The shortcut's date appears immediately in Schedule and in a preview below the title. Deleting the shortcut restores the previous schedule. Editing Schedule, choosing a preset, or selecting/clearing a calendar date overrides it; deleting the shortcut then keeps that explicit choice. Changing the shortcut applies a new date. An unchanged shortcut stays pinned across midnight and submission retries.
+The shortcut's date appears immediately in Schedule, and the shortcut is removed from the title. Editing Schedule, choosing a preset, selecting or clearing a calendar date, or typing another shortcut changes the date.
 
 Type `#` at the start of a title word to choose a project, including Inbox. Suggestions use case-insensitive substring matching in the existing project order. Keep typing to filter; use ↑/↓ and Enter or click a suggestion to select it. Selection removes the hashtag token, updates Project, and keeps title editing active. Enter selects the suggestion before it can submit the task. Escape closes suggestions and preserves the text; unmatched or unaccepted hashtags remain literal title text.
 

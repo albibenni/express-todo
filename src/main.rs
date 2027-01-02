@@ -71,7 +71,7 @@ fn run() -> Result<()> {
         Instance::Secondary => return Ok(()),
         Instance::Primary(primary) => primary,
     };
-    // Capture before the dialog takes focus. Never copy or read the regular clipboard.
+    // Capture before the dialog takes focus.
     let title = if demo {
         "Review chapter".into()
     } else if args.iter().any(|arg| arg == "--blank") {

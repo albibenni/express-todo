@@ -47,14 +47,47 @@ pub fn capture_command(mut command: Command, timeout: Duration) -> String {
 
 #[cfg(target_os = "linux")]
 pub fn selection() -> String {
-    let mut command = Command::new("wl-paste");
-    command.args(["--primary", "--no-newline", "--type", "text"]);
-    capture_command(command, Duration::from_millis(400))
+    let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some();
+    let capture = |primary| {
+        let command = if wayland {
+            let mut command = Command::new("wl-paste");
+            if primary {
+                command.arg("--primary");
+            }
+            command.args(["--no-newline", "--type", "text"]);
+            command
+        } else {
+            let mut command = Command::new("xclip");
+            command.args([
+                "-out",
+                "-selection",
+                if primary { "primary" } else { "clipboard" },
+            ]);
+            command
+        };
+        capture_command(command, Duration::from_millis(400))
+    };
+    selected_or_clipboard(|| capture(true), || capture(false))
 }
 
 #[cfg(target_os = "macos")]
 pub fn selection() -> String {
-    macos::selection()
+    selected_or_clipboard(macos::selection, || {
+        capture_command(Command::new("pbpaste"), Duration::from_millis(400))
+    })
+}
+
+/// Prefer selected text, reading the clipboard only when the selection is empty.
+pub fn selected_or_clipboard(
+    selection: impl FnOnce() -> String,
+    clipboard: impl FnOnce() -> String,
+) -> String {
+    let selected = selection();
+    if selected.trim().is_empty() {
+        clipboard()
+    } else {
+        selected
+    }
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
@@ -82,8 +115,7 @@ mod macos {
     }
 
     pub fn selection() -> String {
-        // Never synthesize Cmd+C or read the regular clipboard: stale clipboard text
-        // must not become a new task. Untrusted/unsupported apps yield an empty title.
+        // Untrusted or unsupported apps yield an empty selection.
         unsafe {
             if !AXIsProcessTrusted() {
                 return String::new();
