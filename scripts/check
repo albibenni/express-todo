@@ -7,3 +7,4 @@ cargo test --locked --all-targets
 if [[ $(uname -s) == Linux ]]; then
     lua tests/hyprland-dismiss.lua
 fi
+cargo run --locked --example interactive_test
