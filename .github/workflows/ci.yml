@@ -27,7 +27,7 @@ jobs:
       CARGO_BUILD_JOBS: 3
       MACOSX_DEPLOYMENT_TARGET: ${{ matrix.os == 'macos-26' && '26.0' || '' }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Install Linux build dependencies
