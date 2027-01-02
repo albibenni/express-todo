@@ -19,12 +19,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, macos-15-intel]
+        os: [ubuntu-24.04, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
       CARGO_TERM_COLOR: always
       CARGO_BUILD_JOBS: 3
+      MACOSX_DEPLOYMENT_TARGET: ${{ runner.os == 'macOS' && '26.0' || '' }}
     steps:
       - uses: actions/checkout@v6
         with:

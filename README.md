@@ -31,7 +31,7 @@ sudo apt-get install build-essential pkg-config libdbus-1-dev \
   libx11-dev libxcb1-dev fonts-dejavu-core wl-clipboard lua5.4
 ```
 
-On macOS, install the Xcode Command Line Tools (`xcode-select --install`) and Rust. The native Keychain and Accessibility frameworks are used directly; Homebrew Python, Node, Qt, and Quickshell are not required.
+On Apple Silicon Macs running macOS 26 or later, install the Xcode Command Line Tools (`xcode-select --install`) and Rust. The native Keychain and Accessibility frameworks are used directly; Homebrew Python, Node, Qt, and Quickshell are not required.
 
 ```bash
 rustup toolchain install 1.97.1 --profile minimal --component rustfmt --component clippy
@@ -73,7 +73,13 @@ run = 'layout floating'
 
 Reload AeroSpace with `aerospace reload-config`. Selected text is read from the previously focused application's `AXSelectedText` Accessibility attribute before the dialog takes focus. Grant Express Todo access under **System Settings → Privacy & Security → Accessibility**. If the calling terminal/AeroSpace is the identity macOS lists, grant the listed launcher access as appropriate. Rebuilding/moving an unsigned binary can require reauthorizing it. When selected text is unavailable, the current clipboard text is used.
 
-The macOS release archives contain command-line executables, not notarized `.app` bundles. Build locally for personal use or sign/package them through your own Apple distribution process. Actual macOS selection and Keychain behavior still need testing on a Mac; CI compiles and tests the platform code on both Apple Silicon and Intel.
+Tagged macOS releases include Developer ID-signed, notarized app bundles for Apple Silicon Macs running macOS 26 or later. After the Homebrew tap has been set up and a release published, install with:
+
+```bash
+brew install --cask albibenni/tap/express-todo
+```
+
+For a Homebrew installation, replace the AeroSpace command above with `exec-and-forget "/Applications/Express Todo.app/Contents/MacOS/express-todo"` (adjust the path if you chose a different app directory). Grant Accessibility permission to the identity macOS lists. Test selection capture, single-instance toggling, and Keychain access on your Mac; their behavior can depend on the launching application and macOS permissions.
 
 ## Selection behavior
 
@@ -140,10 +146,12 @@ Run `./scripts/setup-hooks` once per clone. Git does not automatically activate 
 
 - **pre-commit:** `cargo fmt --check` and staged whitespace validation. It does not rewrite files or stash your work.
 - **pre-push:** `./scripts/check`, including all tests and Clippy with warnings denied.
-- **CI:** pushes to `main` and pull requests run the same checks on Ubuntu, Apple Silicon macOS, and Intel macOS.
-- **Release:** a pushed `vX.Y.Z` tag, matching Cargo.toml, must pass CI before optimized binaries and SHA-256 checksums are published as a GitHub Release. Release artifacts include integration examples and docs. Only the publishing job has repository-write permission.
+- **CI:** pushes to `main` and pull requests run the same checks on Ubuntu and macOS 26 on Apple Silicon.
+- **Release:** a pushed `vX.Y.Z` tag, matching Cargo.toml, must pass CI before Linux archives and signed, notarized macOS app archives and SHA-256 checksums are published as a GitHub Release. The tap updater then updates `Casks/express-todo.rb` in the repository owner’s `homebrew-tap` repository. The publishing job has repository-write permission; the tap updater uses a separately scoped token.
 - **Dependabot:** monthly Rust and GitHub Actions updates, with the Slint crates grouped together.
 
-To release after configuring/pushing a GitHub remote, update the package version and lockfile, commit, tag (for example `git tag v0.1.0`), and push the tag. Local setup does not create a remote, push commits, publish a release, or upload credentials. Protect `main` and require CI in your repository settings if desired.
+Before releasing, create `albibenni/homebrew-tap` and add these Actions repository secrets: `MACOS_CERTIFICATE` (base64-encoded Developer ID Application .p12 with its private key), `MACOS_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_TEAM_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and `HOMEBREW_TAP_TOKEN` (a token with Contents read/write access to the tap). Release secrets should only be available to trusted tag-triggered workflows. The tap must be in the same GitHub account or organization as this repository.
+
+Update the package version and lockfile, commit, tag (for example `git tag v0.1.0`), and push the tag. The release is published before the tap is updated, so a failed tap update leaves the GitHub release available; fix the issue and rerun the failed job. Local setup does not push commits, publish a release, or upload credentials. Protect `main` and require CI in your repository settings if desired.
 
 The application source is MIT licensed. Its UI is made with Slint, which has its own [licensing options](https://slint.dev/license); dependencies retain their respective licenses.

@@ -18,15 +18,14 @@ jobs:
         include:
           - os: ubuntu-24.04
             platform: linux-x86_64
-          - os: macos-15
+          - os: macos-26
             platform: macos-aarch64
-          - os: macos-15-intel
-            platform: macos-x86_64
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 90
     env:
       PLATFORM: ${{ matrix.platform }}
       CARGO_BUILD_JOBS: 3
+      MACOSX_DEPLOYMENT_TARGET: ${{ runner.os == 'macOS' && '26.0' || '' }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -47,9 +46,20 @@ jobs:
           package_version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
           test "$GITHUB_REF_NAME" = "v$package_version"
       - run: cargo build --locked --release
-      - name: Package the binary and integration examples
+      - name: Package the Linux binary and integration examples
+        if: runner.os == 'Linux'
         shell: bash
         run: ./scripts/package "$PLATFORM" "$GITHUB_REF_NAME"
+      - name: Sign, notarize and package the macOS app
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+        run: ./scripts/package-macos "$PLATFORM" "$GITHUB_REF_NAME"
       - uses: actions/upload-artifact@v4
         with:
           name: express-todo-${{ matrix.platform }}
@@ -71,3 +81,23 @@ jobs:
           GH_REPO: ${{ github.repository }}
         shell: bash
         run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes
+
+  update-tap:
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Update the Homebrew cask
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          SOURCE_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: ./scripts/update-homebrew-tap.sh
