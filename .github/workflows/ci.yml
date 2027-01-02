@@ -41,7 +41,12 @@ jobs:
           rustup override set 1.97.1
       - uses: Swatinem/rust-cache@v2
       - name: Formatting, Clippy and tests
-        run: ./scripts/check
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a ./scripts/check
+          else
+            ./scripts/check
+          fi
       - name: Build the application
         run: cargo build --locked
       - name: Render the demo with a real software renderer
