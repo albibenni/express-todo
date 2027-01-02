@@ -27,7 +27,7 @@ On Arch/Omarchy, the build needs a compiler, `pkgconf`, D-Bus development files,
 
 ```bash
 sudo apt-get install build-essential pkg-config libdbus-1-dev \
-  libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libwayland-dev \
+  libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev \
   libx11-dev libxcb1-dev fonts-dejavu-core wl-clipboard lua5.4
 ```
 
