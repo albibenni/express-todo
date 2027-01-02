@@ -12,3 +12,4 @@
 !.env.example
 *credentials*.json
 *tokens*.json
+interactive-test.png
