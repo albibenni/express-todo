@@ -362,6 +362,11 @@ fn start(
         return;
     }
     cancelled.store(false, Ordering::Relaxed);
+    if matches!(&command, Command::Connect) {
+        // Reconnecting can replace the account before metadata loading succeeds.
+        // Only a Ready outcome can make those projects and labels usable again.
+        ui.set_ready(false);
+    }
     ui.set_keep_open_on_blur(matches!(&command, Command::Connect));
     ui.set_busy(true);
     ui.set_status(status.into());
@@ -523,3 +528,7 @@ fn demo_outcome(command: Command) -> Outcome {
         },
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/controller/mod.rs"]
+mod tests;
