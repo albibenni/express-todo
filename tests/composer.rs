@@ -17,6 +17,9 @@ fn title_shortcuts_update_the_visible_schedule_and_respect_calendar_overrides() 
     ui.invoke_title_changed();
     assert_eq!(ui.get_schedule(), "2027-01-09");
     assert_eq!(ui.get_effective_title(), "Review");
+    assert_eq!(ui.get_task_title(), "Review");
+    ui.set_task_title("Review notes".into());
+    assert_eq!(ui.get_schedule(), "2027-01-09");
     ui.invoke_select_date("2027-02-10".into());
     ui.set_task_title("Review".into());
     ui.invoke_title_changed();
@@ -33,6 +36,25 @@ fn key(ui: &MainWindow, text: impl Into<slint::SharedString>) {
         .dispatch_event(slint::platform::WindowEvent::KeyPressed { text: text.clone() });
     ui.window()
         .dispatch_event(slint::platform::WindowEvent::KeyReleased { text: text.clone() });
+}
+
+#[test]
+fn typing_a_shortcut_removes_it_and_keeps_the_date_while_editing() {
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = MainWindow::new().unwrap();
+    composer::bind(&ui, today);
+    ui.show().unwrap();
+    for text in ["T", "a", "s", "k", " ", "1", "d"] {
+        key(&ui, text);
+    }
+    assert_eq!(ui.get_task_title(), "Task");
+    assert_eq!(ui.get_schedule(), "2027-01-03");
+    for text in [" ", "A"] {
+        key(&ui, text);
+    }
+    assert_eq!(ui.get_task_title(), "Task A");
+    assert_eq!(ui.get_schedule(), "2027-01-03");
+    ui.hide().unwrap();
 }
 
 #[test]
@@ -114,7 +136,7 @@ fn project_pointer_selection_removes_only_the_token_under_the_caret() {
         .find_first()
         .unwrap()
         .mock_single_click(slint::platform::PointerEventButton::Left);
-    assert_eq!(ui.get_task_title(), "Réviser notes 2d");
+    assert_eq!(ui.get_task_title(), "Réviser notes");
     assert_eq!(ui.get_project_index(), 1);
     assert_eq!(ui.get_effective_title(), "Réviser notes");
     assert_eq!(ui.get_title_cursor(), 9);

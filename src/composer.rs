@@ -25,8 +25,19 @@ pub fn bind(ui: &MainWindow, today: impl Fn() -> NaiveDate + 'static) {
         ui.on_title_changed(move || {
             if let Some(ui) = weak.upgrade() {
                 let mut schedule = schedule.borrow_mut();
-                schedule.update_title(&ui.get_task_title(), today());
+                let title = ui.get_task_title();
+                schedule.update_title(&title, today());
+                let consumed =
+                    (schedule.title() != title.trim()).then(|| schedule.title().to_owned());
+                if consumed.is_some() {
+                    let value = schedule.value().to_owned();
+                    schedule.set_explicit(value);
+                }
                 render_schedule(&ui, &schedule);
+                drop(schedule);
+                if let Some(title) = consumed {
+                    ui.set_task_title(title.into());
+                }
                 refresh_projects(&ui);
             }
         });
