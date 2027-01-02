@@ -26,6 +26,8 @@ These targets follow [WCAG text contrast](https://www.w3.org/WAI/WCAG22/Understa
 - Keep Account options separate from task submission. When disconnected, show a clear Connect action near the connection explanation.
 - Initial focus goes to the task title. Enter in that field submits only when ready; Space/Enter activate focused action buttons. Tab follows the form's reading order.
 - Escape dismisses an open popover first, preserving the task draft. Popovers expose named actions, including Done/Close.
+- Title project suggestions keep focus in the native text input. Up/Down changes the highlighted project and scrolls it into view; Enter accepts it without task submission. Escape preserves the literal hashtag text.
+- The date-shortcut preview announces the resolved date and any explicit override. Calendar weeks begin on Monday; arrows move the pending date, Page Up/Down changes month, Enter/Space selects, and Escape/Close cancels. Selecting a date replaces the entire schedule.
 - The status badge and Account button share a vertical center. A regression test compares their rendered geometry.
 - Outside interaction dismisses the window and exits the process. Hyprland uses a non-consuming compositor click hook so pointer movement alone cannot dismiss; other desktops use native focus loss. OAuth's browser handoff is exempt. During an in-flight operation the window hides immediately and exits after credential/task handling finishes.
 - The form scrolls at reduced window height, keeping account/status information and submission controls outside the scrolling region. Test the minimum **640 × 500** logical size so primary actions cannot be clipped.

@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use express_todo::{
     auth::{Keyring, Secrets},
-    desktop,
+    composer, desktop,
     dismissal::FocusDismissal,
     domain::{Due, Label, Project, Task, TaskDraft, TaskPayload},
     instance::{self, Instance},
@@ -82,6 +82,7 @@ fn run() -> Result<()> {
     let ui = MainWindow::new()?;
     slint::set_xdg_app_id("io.albibenni.ExpressTodo")?;
     ui.set_task_title(title.into());
+    composer::bind(&ui, || chrono::Local::now().date_naive());
     let state = Arc::new(Mutex::new(State::default()));
     let cancelled = Arc::new(AtomicBool::new(false));
     let (sender, receiver) = mpsc::channel::<Command>();
@@ -217,11 +218,15 @@ fn run() -> Result<()> {
         let cancel = cancelled.clone();
         ui.on_check(move || {
             if let Some(ui) = weak.upgrade() {
+                ui.invoke_title_changed();
+                if !ui.get_can_submit() {
+                    return;
+                }
                 start(
                     &ui,
                     &sender,
                     &cancel,
-                    Command::Matches(ui.get_task_title().to_string()),
+                    Command::Matches(ui.get_effective_title().to_string()),
                     "Checking active tasks…",
                 );
             }
@@ -234,6 +239,7 @@ fn run() -> Result<()> {
         let state = state.clone();
         ui.on_submit(move || {
             if let Some(ui) = weak.upgrade() {
+                ui.invoke_title_changed();
                 if !ui.get_can_submit() {
                     return;
                 }
@@ -245,7 +251,7 @@ fn run() -> Result<()> {
                     .and_then(|index| state.projects.get(index))
                     .map(|project| project.id.clone());
                 let draft = TaskDraft {
-                    title: ui.get_task_title().to_string(),
+                    title: ui.get_effective_title().to_string(),
                     description: ui.get_description().to_string(),
                     schedule: ui.get_schedule().to_string(),
                     priority: (ui.get_priority_index() + 1) as u8,
@@ -440,11 +446,12 @@ fn complete(ui: &MainWindow, state: &Mutex<State>, result: Result<Outcome>, demo
             )));
             ui.set_label_count(0);
             ui.set_ready(true);
+            ui.invoke_query_projects();
             ui.set_status(
                 if demo {
                     "DEMO — sample data; tasks are never sent."
                 } else {
-                    "Ready · schedules accept dates, times and recurrence in natural language."
+                    "Ready · type 2d / 1w / 1m or #project in the title, or choose a calendar date."
                 }
                 .into(),
             );

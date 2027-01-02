@@ -1,3 +1,5 @@
-- quick date adder: 1d = 1 day, ... xd = x days or xw = x weeks or xm = x months -- trigger on title addition (check todoist-plug for example)
-- '#' should give a shortcut to topic available - it should overlay about the available topic and writing more chars would remove unmatching topic (on enter press would choose the selected - default to first - arrows up and down button to select)
-- allow date click to show a calendar, to schedule it precisely
+- [x] Title date shortcuts: positive trailing `Nd`, `Nw`, `Nm`; live preview, local dates, month-end clamping, explicit overrides, and restoration on removal.
+- [x] `#project` suggestions: substring filtering, Inbox, first match selected, arrow navigation, Enter/pointer acceptance, and Escape preserving literal text.
+- [x] Calendar beside Schedule: Monday-first weeks, month/day navigation, Today/Clear, and selection replacing the schedule.
+
+Implementation and behavioral details: [README.md](README.md#quick-scheduling-and-projects), [DESIGN.md](DESIGN.md).

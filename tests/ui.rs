@@ -3,6 +3,43 @@ use i_slint_backend_testing::{AccessibleRole, ElementQuery};
 use slint::ComponentHandle;
 
 #[test]
+fn calendar_opens_and_escape_preserves_the_schedule_and_task_draft() {
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = MainWindow::new().unwrap();
+    ui.set_schedule("2027-01-09".into());
+    ui.set_task_title("Review".into());
+    ui.show().unwrap();
+    let closed = std::rc::Rc::new(std::cell::Cell::new(false));
+    let signal = closed.clone();
+    ui.on_request_close(move || signal.set(true));
+    ElementQuery::from_root(&ui)
+        .match_accessible_label("Choose date")
+        .find_first()
+        .unwrap()
+        .invoke_accessible_default_action();
+    assert!(
+        ElementQuery::from_root(&ui)
+            .match_accessible_label("Clear date")
+            .find_first()
+            .is_some()
+    );
+    ui.window()
+        .dispatch_event(slint::platform::WindowEvent::KeyPressed {
+            text: "\u{001b}".into(),
+        });
+    assert!(!closed.get());
+    assert_eq!(ui.get_schedule(), "2027-01-09");
+    assert_eq!(ui.get_task_title(), "Review");
+    assert!(
+        ElementQuery::from_root(&ui)
+            .match_accessible_label("Clear date")
+            .find_first()
+            .is_none()
+    );
+    ui.hide().unwrap();
+}
+
+#[test]
 fn connection_badge_and_account_button_share_a_vertical_center() {
     i_slint_backend_testing::init_no_event_loop();
     let ui = MainWindow::new().unwrap();

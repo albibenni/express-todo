@@ -1,15 +1,17 @@
 import { CheckBox, ComboBox, LineEdit, ScrollView, TextEdit } from "std-widgets.slint";
 import { Theme } from "theme.slint";
-import { ActionButton, FieldFrame, FieldLabel } from "controls.slint";
+import { ActionButton, FieldFrame, FieldLabel, TitleInput } from "controls.slint";
 export { Theme } from "theme.slint";
 
 export struct LabelChoice { name: string, selected: bool }
 export struct MatchRow { id: string, title: string, detail: string }
+export struct CalendarDay { date: string, day: string, in-month: bool, selected: bool, today: bool }
+export struct ProjectSuggestion { name: string, project-index: int }
 
 export component MainWindow inherits Window {
     title: "Express Todo";
-    preferred-width: 700px;
-    preferred-height: 640px;
+    preferred-width: 675px;
+    preferred-height: 616px;
     min-width: 640px;
     min-height: 500px;
     background: Theme.canvas;
@@ -19,6 +21,17 @@ export component MainWindow inherits Window {
     in-out property <string> task-title;
     in-out property <string> description;
     in-out property <string> schedule;
+    in property <string> shortcut-preview;
+    in property <bool> title-valid: true;
+    in property <string> effective-title: root.task-title;
+    in property <[ProjectSuggestion]> project-suggestions;
+    in-out property <bool> project-suggestions-open: false;
+    in-out property <int> suggestion-index: 0;
+    out property <int> title-cursor: title-input.cursor;
+    out property <int> title-anchor: title-input.anchor;
+    in property <string> calendar-month;
+    in property <string> calendar-focus-date;
+    in property <[CalendarDay]> calendar-days;
     in-out property <int> priority-index: 3;
     in-out property <int> project-index: 0;
     in property <[string]> projects: ["Inbox"];
@@ -29,7 +42,7 @@ export component MainWindow inherits Window {
     in property <bool> busy: false;
     in property <bool> keep-open-on-blur: false;
     in property <string> status: "Connect Todoist to get started.";
-    out property <bool> can-submit: root.ready && !root.busy && root.task-title != "";
+    out property <bool> can-submit: root.ready && !root.busy && root.task-title != "" && root.title-valid;
     callback submit();
     callback check();
     callback connect();
@@ -38,6 +51,18 @@ export component MainWindow inherits Window {
     callback dismiss-on-blur();
     callback toggle-label(int, bool);
     callback open-match(string);
+    callback title-changed();
+    callback query-projects();
+    callback choose-project(int);
+    callback schedule-edited(string);
+    callback open-calendar();
+    callback calendar-move(int);
+    callback calendar-month-move(int);
+    callback select-date(string);
+    callback calendar-today();
+    changed task-title => { root.title-changed(); }
+    public function set-schedule(value: string) { root.schedule = value; root.schedule-edited(value); }
+    public function focus-title(offset: int) { title-input.focus(); title-input.set-caret(offset); }
     public function show-matches() { matches-popup.show(); }
 
     forward-focus: title-input;
@@ -47,8 +72,8 @@ export component MainWindow inherits Window {
             return reject;
         }
         VerticalLayout {
-            padding: 22px;
-            spacing: 16px;
+            padding: 19px;
+            spacing: 12px;
             HorizontalLayout {
                 spacing: 12px;
                 Text { text: "New task"; color: Theme.text; font-size: 23px; font-weight: 600; vertical-alignment: center; }
@@ -82,25 +107,35 @@ export component MainWindow inherits Window {
                     padding-left: 3px;
                     padding-right: 3px;
                     padding-bottom: 4px;
-                    spacing: 16px;
+                    spacing: 12px;
                     VerticalLayout {
                         spacing: 6px;
                         FieldLabel { text: "Task name"; }
                         FieldFrame {
-                            preferred-height: 48px;
+                            min-height: 42px;
+                            preferred-height: 42px;
                             focused: title-input.has-focus;
-                            title-input := LineEdit {
+                            title-input := TitleInput {
                                 width: parent.width;
                                 height: parent.height;
                                 text <=> root.task-title;
-                                placeholder-text: "What needs to be done?";
-                                font-size: 22px;
-                                accessible-label: "Task name";
-                                accessible-description: "Required. Press Enter to add this task when connected.";
                                 enabled: !root.busy;
+                                caret-moved => { root.query-projects(); }
+                                edited => { root.title-changed(); root.query-projects(); }
+                                key-pressed(event) => {
+                                    if root.project-suggestions-open {
+                                        if event.text == Key.Escape { root.project-suggestions-open = false; return accept; }
+                                        if event.text == Key.UpArrow { root.suggestion-index = mod(root.suggestion-index + root.project-suggestions.length - 1, root.project-suggestions.length); return accept; }
+                                        if event.text == Key.DownArrow { root.suggestion-index = mod(root.suggestion-index + 1, root.project-suggestions.length); return accept; }
+                                        if event.text == Key.Return { root.choose-project(root.project-suggestions[root.suggestion-index].project-index); return accept; }
+                                        if event.text == Key.Tab { root.project-suggestions-open = false; }
+                                    }
+                                    return reject;
+                                }
                                 accepted => { if root.can-submit { root.submit(); } }
                             }
                         }
+                        if root.shortcut-preview != "": Text { text: root.shortcut-preview; color: Theme.muted; font-size: 13px; accessible-live-region: polite; }
                     }
                     VerticalLayout {
                         spacing: 6px;
@@ -109,7 +144,8 @@ export component MainWindow inherits Window {
                             Text { text: "Optional"; color: Theme.muted; font-size: 12px; horizontal-alignment: right; }
                         }
                         FieldFrame {
-                            preferred-height: 72px;
+                            min-height: 54px;
+                            preferred-height: 54px;
                             focused: description-input.has-focus;
                             description-input := TextEdit {
                                 width: parent.width;
@@ -124,26 +160,31 @@ export component MainWindow inherits Window {
                     }
                     VerticalLayout {
                         spacing: 8px;
-                        FieldLabel { text: "Schedule"; }
+                        HorizontalLayout {
+                            FieldLabel { text: "Schedule"; vertical-alignment: center; }
+                            ActionButton { text: "Choose date"; enabled: !root.busy; clicked => { root.project-suggestions-open = false; root.open-calendar(); calendar-popup.show(); } }
+                        }
                         FieldFrame {
-                            preferred-height: 42px;
+                            min-height: 40px;
+                            preferred-height: 40px;
                             focused: schedule-input.has-focus;
                             schedule-input := LineEdit {
                                 width: parent.width;
                                 height: parent.height;
                                 text <=> root.schedule;
-                                placeholder-text: "No date — try tomorrow at 10 or every Monday";
+                                placeholder-text: "No date — try tomorrow or type 2d in the title";
                                 accessible-label: "Schedule";
-                                accessible-description: "Optional. Enter a date, time or recurring schedule, or choose a preset below.";
+                                accessible-description: "Optional. Enter a date or time, choose a preset, or open the calendar.";
                                 enabled: !root.busy;
+                                edited => { root.schedule-edited(self.text); }
                             }
                         }
                         HorizontalLayout {
                             spacing: 8px;
-                            ActionButton { text: root.schedule == "today" ? "✓ Today" : "Today"; compact: true; checkable: true; checked: root.schedule == "today"; enabled: !root.busy; clicked => { root.schedule = "today"; } }
-                            ActionButton { text: root.schedule == "tomorrow" ? "✓ Tomorrow" : "Tomorrow"; compact: true; checkable: true; checked: root.schedule == "tomorrow"; enabled: !root.busy; clicked => { root.schedule = "tomorrow"; } }
-                            ActionButton { text: root.schedule == "next week" ? "✓ Next week" : "Next week"; compact: true; checkable: true; checked: root.schedule == "next week"; enabled: !root.busy; clicked => { root.schedule = "next week"; } }
-                            ActionButton { text: root.schedule == "" ? "✓ No date" : "No date"; compact: true; checkable: true; checked: root.schedule == ""; enabled: !root.busy; clicked => { root.schedule = ""; } }
+                            ActionButton { text: root.schedule == "today" ? "✓ Today" : "Today"; compact: true; checkable: true; checked: root.schedule == "today"; enabled: !root.busy; clicked => { root.set-schedule("today"); } }
+                            ActionButton { text: root.schedule == "tomorrow" ? "✓ Tomorrow" : "Tomorrow"; compact: true; checkable: true; checked: root.schedule == "tomorrow"; enabled: !root.busy; clicked => { root.set-schedule("tomorrow"); } }
+                            ActionButton { text: root.schedule == "next week" ? "✓ Next week" : "Next week"; compact: true; checkable: true; checked: root.schedule == "next week"; enabled: !root.busy; clicked => { root.set-schedule("next week"); } }
+                            ActionButton { text: root.schedule == "" ? "✓ No date" : "No date"; compact: true; checkable: true; checked: root.schedule == ""; enabled: !root.busy; clicked => { root.set-schedule(""); } }
                             Rectangle { horizontal-stretch: 1; background: transparent; }
                         }
                     }
@@ -233,6 +274,95 @@ export component MainWindow inherits Window {
                 ActionButton { text: "Add task"; primary: true; min-width: 112px; enabled: root.can-submit; clicked => { root.submit(); } }
             }
             Text { text: "Enter to add · Esc to close"; color: Theme.muted; font-size: 12px; horizontal-alignment: right; }
+        }
+    }
+    // An in-window overlay leaves keyboard focus in the title while filtering.
+    if root.project-suggestions-open && title-input.has-focus && root.ready && !root.busy: Rectangle {
+        x: 28px;
+        y: 152px;
+        width: root.width - 56px;
+        height: min(240px, root.project-suggestions.length * 44px + 16px);
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: Theme.border;
+        border-radius: 8px;
+        ScrollView {
+            content-y: -max(0px, root.suggestion-index * 44px - self.height + 56px);
+            VerticalLayout {
+                padding: 8px;
+                spacing: 4px;
+                for suggestion[index] in root.project-suggestions: ActionButton {
+                    text: (root.suggestion-index == index ? "› " : "") + suggestion.name;
+                    accessible-label: "Select project: " + suggestion.name;
+                    checkable: true;
+                    checked: root.suggestion-index == index;
+                    horizontal-stretch: 1;
+                    clicked => { root.choose-project(suggestion.project-index); }
+                }
+            }
+        }
+    }
+    calendar-popup := PopupWindow {
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        width: 420px;
+        height: 448px;
+        forward-focus: calendar-keys;
+        calendar-keys := FocusScope {
+            key-pressed(event) => {
+                if event.text == Key.Escape { calendar-popup.close(); title-input.focus(); return accept; }
+                if event.text == Key.LeftArrow { root.calendar-move(-1); return accept; }
+                if event.text == Key.RightArrow { root.calendar-move(1); return accept; }
+                if event.text == Key.UpArrow { root.calendar-move(-7); return accept; }
+                if event.text == Key.DownArrow { root.calendar-move(7); return accept; }
+                if event.text == Key.PageUp { root.calendar-month-move(-1); return accept; }
+                if event.text == Key.PageDown { root.calendar-month-move(1); return accept; }
+                if event.text == Key.Return || event.text == " " {
+                    if root.calendar-focus-date != "" { root.select-date(root.calendar-focus-date); calendar-popup.close(); title-input.focus(); }
+                    return accept;
+                }
+                return reject;
+            }
+            Rectangle {
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border;
+                border-radius: 8px;
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 8px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        ActionButton { text: "‹"; accessible-label: "Previous month"; min-width: 40px; clicked => { root.calendar-month-move(-1); } }
+                        Text { text: root.calendar-month; color: Theme.text; horizontal-alignment: center; vertical-alignment: center; accessible-live-region: polite; }
+                        ActionButton { text: "›"; accessible-label: "Next month"; min-width: 40px; clicked => { root.calendar-month-move(1); } }
+                    }
+                    HorizontalLayout {
+                        for weekday in ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]: Text { text: weekday; color: Theme.muted; horizontal-alignment: center; font-size: 12px; }
+                    }
+                    for week in 6: HorizontalLayout {
+                        spacing: 4px;
+                        for weekday in 7: ActionButton {
+                            property <CalendarDay> day: root.calendar-days[week * 7 + weekday];
+                            min-width: 40px;
+                            horizontal-stretch: 1;
+                            text: day.day + (day.selected ? " ✓" : "");
+                            accessible-label: day.date;
+                            accessible-description: (day.today ? "Today. " : "") + (day.selected ? "Scheduled date. " : "") + (day.in-month ? "" : "Adjacent month. ") + (day.date == root.calendar-focus-date ? "Keyboard selection." : "");
+                            checkable: true;
+                            checked: day.date == root.calendar-focus-date;
+                            enabled: !root.busy && day.date != "";
+                            clicked => { root.select-date(day.date); calendar-popup.close(); title-input.focus(); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        ActionButton { text: "Today"; accessible-label: "Schedule today"; clicked => { root.calendar-today(); calendar-popup.close(); title-input.focus(); } }
+                        ActionButton { text: "Clear date"; clicked => { root.set-schedule(""); calendar-popup.close(); title-input.focus(); } }
+                        ActionButton { text: "Close"; accessible-label: "Close calendar"; clicked => { calendar-popup.close(); title-input.focus(); } }
+                    }
+                }
+            }
         }
     }
     account-popup := PopupWindow {

@@ -1,5 +1,54 @@
 import { Theme } from "theme.slint";
 
+// TextInput keeps native editing/IME behavior while exposing the UTF-8 caret
+// needed to replace only the active project token. Slint is version-pinned.
+export component TitleInput inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <bool> enabled: true;
+    out property <bool> has-focus: input.has-focus;
+    out property <int> cursor: input.cursor-position-byte-offset;
+    out property <int> anchor: input.anchor-position-byte-offset;
+    callback accepted();
+    callback edited();
+    callback key-pressed(KeyEvent) -> EventResult;
+    callback caret-moved();
+    public function set-caret(offset: int) { input.set-selection-offsets(offset, offset); }
+    forward-focus: input;
+    clip: true;
+    Text {
+        x: 8px;
+        width: parent.width - 16px;
+        height: parent.height;
+        text: root.text == "" && input.preedit-text == "" ? "What needs to be done?" : "";
+        color: Theme.muted;
+        font-size: 14px;
+        vertical-alignment: center;
+    }
+    input := TextInput {
+        property <length> scroll-x: 0px;
+        x: 8px + self.scroll-x;
+        width: max(parent.width - 16px, self.preferred-width);
+        height: parent.height;
+        color: Theme.text;
+        font-size: 14px;
+        vertical-alignment: center;
+        selection-background-color: Theme.accent;
+        selection-foreground-color: Theme.on-accent;
+        enabled: root.enabled;
+        single-line: true;
+        accessible-label: "Task name";
+        accessible-description: "Required. Type a trailing 2d, 1w or 1m for a date, or # to choose a project. Enter adds the task when connected.";
+        accepted => { root.accepted(); }
+        edited => { root.edited(); }
+        key-pressed(event) => { return root.key-pressed(event); }
+        cursor-position-changed(position) => {
+            if position.x + self.scroll-x > root.width - 20px { self.scroll-x = root.width - 20px - position.x; }
+            if position.x + self.scroll-x < 0px { self.scroll-x = -position.x; }
+            root.caret-moved();
+        }
+    }
+}
+
 export component FieldLabel inherits Text {
     color: Theme.muted;
     font-size: 13px;

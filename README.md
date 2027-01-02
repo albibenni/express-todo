@@ -10,6 +10,7 @@ Features:
 
 - Task title, description, P1–P4 priority, projects, and multiple labels.
 - Today/tomorrow/next-week presets and natural-language schedules, including times and recurrence.
+- Title date shortcuts (`2d`, `1w`, `1m`), `#project` suggestions, and a keyboard-operable calendar picker.
 - Check matching **active** tasks and open them in Todoist. Matching is a case-insensitive literal substring of the task title; completed tasks are excluded. It does not delete tasks or automatically prevent adding a duplicate.
 - Browser-based OAuth with PKCE S256 and credentials stored in Secret Service on Linux or Keychain on macOS.
 - Single-instance toggle and a responsive interface while network/keyring work runs on a worker thread.
@@ -82,6 +83,18 @@ The macOS release archives contain command-line executables, not notarized `.app
 
 No active-page URL or Obsidian note link is inferred. Paste a link into the description when needed.
 
+## Quick scheduling and projects
+
+Type a trailing date shortcut in the title: `Review notes 2d` schedules two days from your computer's local date and submits the title `Review notes`. Use positive whole numbers with `d` (days), `w` (seven-day weeks), or `m` (calendar months), in either case. Month additions clamp to the last valid day: January 31 + `1m` becomes February 28, or February 29 in a leap year. Invalid shortcuts stay literal title text. Only the final token is recognized.
+
+The shortcut's date appears immediately in Schedule and in a preview below the title. Deleting the shortcut restores the previous schedule. Editing Schedule, choosing a preset, or selecting/clearing a calendar date overrides it; deleting the shortcut then keeps that explicit choice. Changing the shortcut applies a new date. An unchanged shortcut stays pinned across midnight and submission retries.
+
+Type `#` at the start of a title word to choose a project, including Inbox. Suggestions use case-insensitive substring matching in the existing project order. Keep typing to filter; use ↑/↓ and Enter or click a suggestion to select it. Selection removes the hashtag token, updates Project, and keeps title editing active. Enter selects the suggestion before it can submit the task. Escape closes suggestions and preserves the text; unmatched or unaccepted hashtags remain literal title text.
+
+Click **Choose date** beside Schedule for a Monday-first calendar. Use arrows to move by day/week, Page Up/Down or the header buttons to change month, and Enter/Space to select a day. Today schedules the local date; Clear date removes the schedule. Escape or Close leaves the schedule unchanged. A selected day replaces the entire schedule, including any time or recurrence text. The calendar adds no recurrence controls.
+
+Duplicate checking uses the same cleaned title as task creation. A title containing only a date shortcut cannot be submitted.
+
 ## Connect Todoist
 
 Click **Connect Todoist**. Express Todo registers a public OAuth client using Todoist's dynamic registration endpoint, requests `data:read_write`, and opens your browser. No client secret, API token, hosted callback page, or changes to the Obsidian plugin are needed.
@@ -95,6 +108,17 @@ The keyring stores the client ID, access token, refresh token, and expiry togeth
 An unchanged task retains its creation request ID for retries during the current dialog. If an add times out, retry without editing, or use **Check if exists**. Closing/reopening starts a new request ID, so check Todoist before resubmitting after an ambiguous failure.
 
 ## Development and validation
+
+Run `make` or `make help` to list the development commands. Common workflows:
+
+```bash
+make demo       # sample data; no account access
+make check      # formatting, Clippy, and all Rust/Linux Lua checks
+make release    # optimized binary in target/release
+make install    # build release and update ~/.local/bin/express-todo
+```
+
+Other targets include `build`, `test`, `lint`, `fmt`, `fmt-check`, `run`, `blank`, `smoke`, `screenshot`, `screenshot-disconnected`, `hooks`, and `clean`. The existing scripts remain available directly.
 
 ```bash
 cargo run --locked -- --demo        # sample projects/labels, no real account
